@@ -1,7 +1,7 @@
 # STATUS — 現在的狀態與下一步
 
 > 唯一的「現在」。歷史實測與舊版細節見 LOG.md。
-> 最後更新：2026-10-28
+> 最後更新：2026-11-23
 
 ## 🚀 下一步（開工第一件事）
 
@@ -27,7 +27,7 @@
 
 ### B. Android 實機驗收（使用者要求「提醒我要測」，仍待做）
 
-- S26 Ultra 目前是 10/1 的 v3 版。最新版：`adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.4.81-20261028.apk`（36,841,610 bytes，SHA256 `FD712B192607F3AE3AB6DA92A67B234032875C94FB1AB9EF5A4C1A8559912253`，含 10/19 全部＋10/28 日曆消失修正）。⚠️ ADB 上的 `850000409002517` 是 Digital Paper，不要裝到那台。在 Mac 上要裝 Android 版需另裝 Android SDK／adb，或直接用 Windows 機。
+- **S26 Ultra 已於 2026-11-23 裝上 10/28 版**（資料保留、冷啟動正常），待使用者依下列清單實測。如需重裝：`adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.4.81-20261028.apk`（36,841,610 bytes，SHA256 `FD712B192607F3AE3AB6DA92A67B234032875C94FB1AB9EF5A4C1A8559912253`，含 10/19 全部＋10/28 日曆消失修正）。⚠️ ADB 上的 `850000409002517` 是 Digital Paper，不要裝到那台。在 Mac 上要裝 Android 版需另裝 Android SDK／adb，或直接用 Windows 機。
 - 驗收重點（iOS 版也用同一份清單）：
   - **記帳**：「午餐 120」應瞬間存好（不等 AI）；「貓砂 450」走 AI；「晚餐 1,050」「房租 1.2萬」「昨天 珍奶 60」「薪水 42000」「悠遊卡儲值 500」；記帳頁改某筆分類後再輸入同品項應沿用。
   - **鍵盤**：記帳新增／編輯、儲蓄目標、預算、對帳、任務、行程、工時、筆記、紀念日、模組記錄，輸入框都在鍵盤上方，收起後回原位、不推兩次。
@@ -48,7 +48,7 @@
 - **推算積木**：`cycle`／`duration`／`trend`，AI 只挑選、手機本機計算（`services/trackerInsightService.ts`）；日曆紫點、首頁提示、問 Lumi 引用、週期提醒。計畫 `plans/plan_20260929_tracker_insights.md`。
 - **AI 模型分流**（`services/geminiService.ts`）：quick（分類／新分類建議／模組紀錄帶入）`gemini-3.5-flash-lite`＋MINIMAL；chat（問 Lumi／財務顧問／分析／月回顧）與 deep（建立模組）`gemini-3.8-flash`＋LOW。有把握的記帳本機直接存，不呼叫 AI（`canSkipAI`）。分類 12 秒、深度 65 秒最多 3 次，不跨模型備援。
 - 測試：`npm run check:all`（Windows 用 `npm.cmd`）＝typecheck＋tracker 45＋gemini 8＋classifier（83 條＋30 條保留集＋local-first）＋4 支 UI render。
-- S26 Ultra 安裝的是 10/1 的 `Lumi-0.4.81-module-insights-v3.apk`；10/19 版本未安裝。iOS 從未建置過。
+- S26 Ultra 安裝的是 `Lumi-0.4.81-20261028.apk`（2026-11-23）。iOS 從未建置過。
 - GitHub：10/19 全部改動已推上 `origin/master`（見 LOG 最新一條）。本地 Android release APK 仍用 debug keystore。
 
 ## 待辦
