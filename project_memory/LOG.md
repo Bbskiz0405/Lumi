@@ -10,6 +10,14 @@
 
 **版號：0.4.81（標準工時＋固定休息制度）**
 
+### Android 實機驗收通過＋全面體檢（2026-11-23）
+- 使用者實測 10/19＋10/28 全部改動「沒問題了」→ Android 實機驗收通過（自動記憶的提醒改為只剩 iOS 安裝）。
+- 體檢結果：check:all 全過；實機切頁時（Lumi 在背景）無 JS／崩潰錯誤，PSS 約 100 MB。⚠️ 巡覽時手機前景其實是相機，模擬點擊落在相機上；已確認未誤拍（最新照片 19:49，早於操作），之後停止實機點擊。教訓：adb 點擊前先確認 `topResumedActivity` 是 Lumi。
+- expo-doctor 3 項未過：① `expo-constants` 是 expo-router 的必要 peer dependency 但未直接安裝（目前靠間接帶入，iOS 建置有風險）；② 13 個套件落後 SDK 55 修正版（expo 55.0.6→55.0.32、react-native 0.83.2→0.83.10、expo-sqlite 55.0.11→55.0.20 等）；③ `android/` 已提交，app.json 的原生設定不會自動同步（屬已知架構，改原生設定需 prebuild）。
+- npm audit 34 項（1 critical、18 high）幾乎都在 Expo CLI／Metro 等開發工具鏈，不進 App；與執行期相關的只有 expo-router 的 query-string／decode-uri-component（需特製連結才觸發，低風險），升級修正版可一併處理。
+- 備份涵蓋 15 張表中的 14 張，只漏 `calendar_event_links`（裝置專屬對應，換機本就失效，合理）；API Key 刻意不進備份，換到 iPhone 要重輸。
+- 其他：版號自 7/31 起停在 0.4.81／versionCode 81，之後已累積 29 個 commit，建議升 0.5.0（app.json 與 android/app/build.gradle 都要改）；問 Lumi 每種資料各送最近 250 筆、最多約 1000 筆，是 3.8 回答慢與 token 成本的主要來源之一。
+
 ### S26 Ultra 安裝 10/28 版（2026-11-23）
 - ADB 先顯示 unauthorized，使用者在手機允許 USB 偵錯後連線。安裝前手機為 10/19 16:07 安裝的版本（使用者自行安裝）。
 - `Lumi-0.4.81-20261028.apk` SHA256 核對一致，`install -r` Success，lastUpdateTime 2026-11-23 21:39:05，資料保留（首頁可見當天真實記帳）。冷啟動 Status ok／92 ms，JS／崩潰／SQLite error 無輸出。功能驗收清單（STATUS 下一步 B）交由使用者實測。
