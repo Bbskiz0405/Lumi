@@ -29,6 +29,16 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.5.0',
+    date: '2026-11-23',
+    notes: [
+      '自訂模組：內建月經、體重、定期事項範本，推算下次日期、區間與趨勢，日曆標示並可提醒',
+      '記帳更聰明：認得千分位、萬／千、昨天與日期，記住你改過的分類；有把握的記帳不等 AI 直接存',
+      '財務分析新增結論卡：這個月還好嗎、哪裡不一樣、小錢累積、每月固定支出',
+      '所有日期改為點選，輸入框不再被鍵盤遮住，改記帳後日曆不再消失',
+    ],
+  },
+  {
     version: '0.4.81',
     date: '2026-07-31',
     notes: [
@@ -312,7 +322,7 @@ const RELEASES: ReleaseEntry[] = [
   },
 ];
 
-const VERSION = '0.4.81';
+const VERSION = '0.5.0';
 const GITHUB_URL = 'https://github.com/Bbskiz0405/Lumi';
 
 interface Props {

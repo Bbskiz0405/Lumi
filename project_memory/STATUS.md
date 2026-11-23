@@ -1,11 +1,11 @@
 # STATUS — 現在的狀態與下一步
 
 > 唯一的「現在」。歷史實測與舊版細節見 LOG.md。
-> 最後更新：2026-11-23
+> 最後更新：2026-11-23（v0.5.0）
 
 ## 🚀 下一步（開工第一件事）
 
-> 使用者有 Mac 了，接著要在 Mac 上把 Lumi 裝到 iPhone。**開工先 `whoami` / `uname` 確認是哪台機器**（Windows `Brayden` 或 Mac），再照下面對應的段落做。
+> ⏸ **iOS 暫緩**（使用者 2026-11-23 指示）。目前在 Windows 做優化與便利功能；Mac／iPhone 步驟保留在 A，日後恢復時照做。**開工先 `whoami` / `uname` 確認是哪台機器**（Windows `Brayden` 或 Mac），再照下面對應的段落做。
 
 ### A. 在 Mac 上把 Lumi 裝到 iPhone（目前最優先）
 
@@ -44,18 +44,18 @@
 
 ## 目前階段
 
-- 版號 **0.4.81**（未 bump），DB v9、backup schema 7。未升版累積改動：可收合共用月曆、記帳／財務分析拆頁、存款對帳、AI 財務分類、AI 自訂追蹤模組（r2）、推算積木 v1–v3、10/19 一整批（範本／摘要／點選日期、全 App 鍵盤修正、記帳分類優化與學習、財務結論卡、3.5 Flash-Lite 與本機先判斷、事件流容錯）。
+- 版號 **0.5.0**（versionCode 82，2026-11-23），DB v9、backup schema 7。依賴已對齊 SDK 55 修正版（expo 55.0.32、react-native 0.83.10）。未升版累積改動：可收合共用月曆、記帳／財務分析拆頁、存款對帳、AI 財務分類、AI 自訂追蹤模組（r2）、推算積木 v1–v3、10/19 一整批（範本／摘要／點選日期、全 App 鍵盤修正、記帳分類優化與學習、財務結論卡、3.5 Flash-Lite 與本機先判斷、事件流容錯）。
 - **推算積木**：`cycle`／`duration`／`trend`，AI 只挑選、手機本機計算（`services/trackerInsightService.ts`）；日曆紫點、首頁提示、問 Lumi 引用、週期提醒。計畫 `plans/plan_20260929_tracker_insights.md`。
 - **AI 模型分流**（`services/geminiService.ts`）：quick（分類／新分類建議／模組紀錄帶入）`gemini-3.5-flash-lite`＋MINIMAL；chat（問 Lumi／財務顧問／分析／月回顧）與 deep（建立模組）`gemini-3.8-flash`＋LOW。有把握的記帳本機直接存，不呼叫 AI（`canSkipAI`）。分類 12 秒、深度 65 秒最多 3 次，不跨模型備援。
-- 測試：`npm run check:all`（Windows 用 `npm.cmd`）＝typecheck＋tracker 45＋gemini 8＋classifier（83 條＋30 條保留集＋local-first）＋4 支 UI render。
-- S26 Ultra 安裝的是 `Lumi-0.4.81-20261028.apk`（2026-11-23）。iOS 從未建置過。
+- 測試：`npm run check:all`（Windows 用 `npm.cmd`）＝typecheck＋tracker 45＋gemini 8＋classifier（83 條＋30 條保留集＋local-first）＋ask（問 Lumi 挑資料）＋UI（silent reload＋4 支 render）。
+- S26 Ultra 安裝的是 `Lumi-0.5.0.apk`（2026-11-23 22:11）；10/19＋10/28 功能已實機驗收通過，0.5.0 的依賴升級與問 Lumi 挑資料待使用者實測。iOS 從未建置過（暫緩）。
 - GitHub：10/19 全部改動已推上 `origin/master`（見 LOG 最新一條）。本地 Android release APK 仍用 debug keystore。
 
 ## 待辦
 
 - [ ] **iOS 首次建置與實機驗收**（見下一步 A）。
 - [ ] **Android 實機驗收**（見下一步 B）。
-- [ ] **問 Lumi 省 token**：3.8 Flash 2027-01-01 起價格加倍；改為依問題篩選相關紀錄再送（需實測回答品質）。
+- [ ] **問 Lumi 挑資料（0.5.0 已做）待實測**：問「上次看牙醫」「這個月交通花多少」「那上個月呢」看回答正確與速度。
 - [ ] **OpenAI 預設模型過時**（gpt-4o-mini）：以官方頁確認現行型號再換。
 - [ ] **換裝置資料遷移（上架 v1 blocker）**：JSON export/import 已完成（schema 7），剩換機實測（Android → iPhone 正好可測）；決定 v2 是否雲端同步。
 - [ ] **差異化路線 A/B/D**：D 問 Lumi、A 時間軸程式碼已落地未完整驗收；**B 行為迴路偵測未動**。共用 `services/eventStreamService.ts`。

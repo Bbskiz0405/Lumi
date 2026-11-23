@@ -10,6 +10,15 @@
 
 **版號：0.4.81（標準工時＋固定休息制度）**
 
+### v0.5.0：依賴修正版、問 Lumi 依問題挑資料（2026-11-23）
+- 使用者：iOS 暫緩，先做可優化的、修問題、提便利功能。
+- 依賴：`expo install --fix` 中途 ERESOLVE（鎖檔釘住 expo-router 55.0.6／@expo/log-box 55.0.7）。整份重生鎖檔會把選用依賴拉到 SDK 之外（expo-font 58、react-dom 19.3.1 要求 react 19.3.1）→ 放棄；改為從 git 還原 package.json／lock，再用單一 `npm install` 精確升級 13 個套件＋補 `expo-constants`，並把 `expo-font` 釘 ~55.0.8（消除兩份原生模組）、`react-dom` 釘 19.2.0。結果 expo 55.0.32、expo-router 55.0.18、react-native 0.83.10、expo-sqlite 55.0.20；expo-doctor 19/20（剩 non-CNG 已知架構）；`npm audit --omit=dev` 34→19（剩餘 critical／high 皆開發工具，執行期僅 expo-router→query-string→decode-uri-component，需官方修正）。⚠️ 中途一度把「已改到一半」的鎖檔當備份，後改從 git 還原。
+- 版號升 **0.5.0／versionCode 82**（app.json、android/app/build.gradle、側欄 VERSION、更新紀錄新增 0.5.0 四條、BACKUP_APP_VERSION）；備份只檢查 appVersion 型別，舊備份照常可匯入。
+- 更正前一則：問 Lumi 實際是「全部類型合計最新 250 筆」（事件流最後再套總 limit），不是約 1000 筆。
+- ⭐定案：問 Lumi 改 `services/askContextService.ts` 依問題挑資料：關鍵字比對全部歷史（最多 80 筆，長詞優先）＋問題提到的期間（今天／昨天／前天／本週／上週／本月／上個月／今年／去年／最近 N 天週月／N 月，最多 300 筆）＋最近 40 筆，總上限 320；期間內記帳由 App 先算支出／收入／各分類合計（「期間統計」，模型不自行加總）；追問沿用上一題的期間或關鍵字；記帳顯示分類中文名而非代碼。關鍵字先移除整段問句與時間用語，再只用虛詞切字（避免「生日」「記帳」被切斷）。系統提示改為說明資料是挑選過的部分。
+- 驗證：新增 `scripts/check-ask-context.cjs`（`check:ask`，併入 check:all）：期間解析 10 例、關鍵字 6 例、600 筆模擬資料中 400 天前的「看牙醫」能被找到、本月合計與手算一致、上限、追問、空資料。check:all、Expo config 通過；原生重編 4 分 17 秒。
+- APK `C:\Users\Brayden\Desktop\Lumi-0.5.0.apk`，37,026,090 bytes，SHA256 `9CECBCCD5024D13B57904A3725A5EF339144037CCFB73B9FE8487B95C7F24191`，versionCode 82。S26 Ultra `install -r` Success（22:11:58，資料保留），冷啟動 64 ms 無錯誤；功能未逐項實測（手機進入螢幕保護）。
+
 ### Android 實機驗收通過＋全面體檢（2026-11-23）
 - 使用者實測 10/19＋10/28 全部改動「沒問題了」→ Android 實機驗收通過（自動記憶的提醒改為只剩 iOS 安裝）。
 - 體檢結果：check:all 全過；實機切頁時（Lumi 在背景）無 JS／崩潰錯誤，PSS 約 100 MB。⚠️ 巡覽時手機前景其實是相機，模擬點擊落在相機上；已確認未誤拍（最新照片 19:49，早於操作），之後停止實機點擊。教訓：adb 點擊前先確認 `topResumedActivity` 是 Lumi。
