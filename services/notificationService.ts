@@ -5,10 +5,12 @@ import { WorkRecord } from '../types/workTime';
 import { TrackerModuleDefinition } from '../types/trackerModule';
 import { getTrackerReminderPlans } from './trackerModuleService';
 import { TRACKER_REMINDER_PREFIX } from './trackerInsightService';
+import { BOOKKEEPING_REMINDER_PREFIX, getBookkeepingReminderPlans } from './bookkeepingReminderService';
 
 const TASK_CHANNEL_ID = 'lumi-task-reminders';
 const WORK_CHANNEL_ID = 'lumi-work-reminders';
 const TRACKER_CHANNEL_ID = 'lumi-tracker-reminders';
+const BOOKKEEPING_CHANNEL_ID = 'lumi-bookkeeping-reminders';
 
 export class NotificationPermissionError extends Error {
   constructor() {
@@ -56,6 +58,14 @@ async function ensureAndroidChannels(): Promise<void> {
       sound: 'default',
       // Predictions (e.g. menstrual cycles) can be personal: hide the content on the lock screen.
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    }),
+    Notifications.setNotificationChannelAsync(BOOKKEEPING_CHANNEL_ID, {
+      name: '記帳提醒',
+      description: '當天還沒記帳時，在你設定的時間提醒一次',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 180],
+      lightColor: '#55DDAA',
+      sound: 'default',
     }),
   ]);
 }
@@ -114,6 +124,43 @@ export function syncTrackerReminders(): Promise<void> {
     }
   });
   return trackerSync;
+}
+
+let bookkeepingSync: Promise<void> = Promise.resolve();
+
+/** Re-plan "haven't logged today" reminders. Never prompts for permission; calls are serialized. */
+export function syncBookkeepingReminders(): Promise<void> {
+  bookkeepingSync = bookkeepingSync.catch(() => undefined).then(async () => {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(scheduled
+      .filter(item => item.identifier.startsWith(BOOKKEEPING_REMINDER_PREFIX))
+      .map(item => Notifications.cancelScheduledNotificationAsync(item.identifier)));
+    const plans = await getBookkeepingReminderPlans();
+    if (!plans.length || !(await Notifications.getPermissionsAsync()).granted) return;
+    await ensureAndroidChannels();
+    for (const plan of plans) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: plan.id,
+        content: {
+          title: '今天還沒記帳',
+          body: '花了什麼？打開 Lumi 記一筆，10 秒就好。',
+          sound: 'default',
+          data: { type: 'bookkeeping' },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: plan.date,
+          channelId: BOOKKEEPING_CHANNEL_ID,
+        },
+      });
+    }
+  });
+  return bookkeepingSync;
+}
+
+/** Asks for notification permission when the user turns the bookkeeping reminder on. */
+export async function ensureBookkeepingReminderPermission(): Promise<boolean> {
+  return ensurePermission().catch(() => false);
 }
 
 function taskNotificationId(taskId: string): string {

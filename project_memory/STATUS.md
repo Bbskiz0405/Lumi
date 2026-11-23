@@ -25,7 +25,12 @@
   - SecureStore 存 API Key、SQLite、日曆（EventKit）、本機通知都要實測。
 - **資料**：iPhone 版是全新的資料庫。要帶 Android 資料，用 App 內「資料設定 → 匯出 JSON」→ 傳到 iPhone → 匯入（backup schema 7）。
 
-### B. Android 實機驗收（使用者要求「提醒我要測」，仍待做）
+### B0. 裝上 0.5.0 小工具版並實測（最新，2026-11-23 尚未安裝）
+
+- `adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.5.0-widget.apk`（37,549,206 bytes，SHA256 `4A1500A7440808F01212DDB53C9CE28C8BD60ED5726215E7E866C135534E6D71`，versionCode 82，資料保留）。
+- 實測：①桌面長按 → 小工具 → 「Lumi 總覽」加到桌面，數字正確；②點「＋ 記一筆」→ 開首頁且鍵盤彈出；③記一筆後回桌面，小工具更新；④側欄「提醒」開啟、選時間 → 允許通知；今天沒記帳時到點收到提醒、記過帳的日子不提醒、點通知開首頁；⑤問 Lumi「上次看牙醫」「這個月交通花多少」「那上個月呢」。
+
+### B. Android 實機驗收（10/19＋10/28 改動已於 2026-11-23 通過）
 
 - **S26 Ultra 已於 2026-11-23 裝上 10/28 版**（資料保留、冷啟動正常），待使用者依下列清單實測。如需重裝：`adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.4.81-20261028.apk`（36,841,610 bytes，SHA256 `FD712B192607F3AE3AB6DA92A67B234032875C94FB1AB9EF5A4C1A8559912253`，含 10/19 全部＋10/28 日曆消失修正）。⚠️ ADB 上的 `850000409002517` 是 Digital Paper，不要裝到那台。在 Mac 上要裝 Android 版需另裝 Android SDK／adb，或直接用 Windows 機。
 - 驗收重點（iOS 版也用同一份清單）：

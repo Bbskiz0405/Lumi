@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
@@ -6,8 +7,10 @@ import { CalendarProvider } from '../contexts/CalendarContext';
 import {
   configureNotificationPresentation,
   initializeNotifications,
+  syncBookkeepingReminders,
   syncTrackerReminders,
 } from '../services/notificationService';
+import { updateLumiWidget } from '../services/widgetService';
 
 configureNotificationPresentation();
 
@@ -17,10 +20,15 @@ export default function RootLayout() {
 
   useEffect(() => {
     initializeNotifications()
-      .then(() => syncTrackerReminders())
+      .then(() => Promise.all([syncTrackerReminders(), syncBookkeepingReminders()]))
       .catch(error => {
         console.error('[notifications] initialization failed:', error);
       });
+    void updateLumiWidget();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'background') void updateLumiWidget();
+    });
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {
@@ -30,6 +38,8 @@ export default function RootLayout() {
       router.push(`/task/${data.taskId}`);
     } else if (data.type === 'work') {
       router.push('/work');
+    } else if (data.type === 'bookkeeping') {
+      router.push('/');
     } else if (data.type === 'tracker' && typeof data.moduleId === 'string') {
       router.push({ pathname: '/module/[id]', params: { id: data.moduleId } });
     }

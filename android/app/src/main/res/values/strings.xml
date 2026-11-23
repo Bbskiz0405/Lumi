@@ -1,3 +1,4 @@
 <resources>
   <string name="app_name">Lumi</string>
+  <string name="widget_lumioverview_description" translatable="false">今日支出、本月收支、待辦，一鍵記一筆</string>
 </resources>

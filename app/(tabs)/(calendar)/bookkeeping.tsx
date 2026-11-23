@@ -34,6 +34,7 @@ import { Transaction, ExpenseCategory, ExpenseCategoryMeta, IncomeKind } from '.
 import { isValidLocalDateString } from '../../../utils/date';
 import KeyboardSheet from '../../../components/ui/KeyboardSheet';
 import DateField from '../../../components/ui/DateField';
+import { onFinanceChanged } from '../../../services/financeEvents';
 
 type ViewMode = 'month' | 'year' | 'all';
 
@@ -111,6 +112,7 @@ export default function BookkeepingScreen() {
     }
     setEditTx(null);
     bumpRefresh();
+    onFinanceChanged();
     await loadAll(viewMode, true).catch(() => undefined);
   }
 
@@ -254,6 +256,7 @@ export default function BookkeepingScreen() {
     }
     setModalVisible(false);
     bumpRefresh();
+    onFinanceChanged();
     await loadAll(viewMode, true).catch(() => undefined);
   }
 
@@ -272,6 +275,7 @@ export default function BookkeepingScreen() {
             return;
           }
           bumpRefresh();
+          onFinanceChanged();
           await loadAll(viewMode, true).catch(() => undefined);
         },
       },
@@ -296,6 +300,7 @@ export default function BookkeepingScreen() {
               return;
             }
             bumpRefresh();
+            onFinanceChanged();
             await loadAll(viewMode, true).catch(() => undefined);
           },
         },

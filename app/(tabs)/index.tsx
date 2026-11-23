@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { createTask } from '../../services/taskService';
 import { createNote } from '../../services/noteService';
 import { Anniversary, ANNIVERSARY_CATEGORY, formatAnniversary, parseAnniversaryInput } from '../../services/anniversaryService';
@@ -47,6 +47,7 @@ import IconButton from '../../components/ui/IconButton';
 import TechIcon, { TechIconName } from '../../components/ui/TechIcon';
 import { getTrackerHighlights, getTrackerModules, matchingTrackerModules } from '../../services/trackerModuleService';
 import { TrackerHighlight } from '../../services/trackerInsightService';
+import { onFinanceChanged } from '../../services/financeEvents';
 
 function formatDate(): string {
   const now = new Date();
@@ -107,6 +108,17 @@ export default function HomeScreen() {
   const [lastSaved, setLastSaved] = useState<{ entryId: string; message: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<TextInput>(null);
+  const { quick } = useLocalSearchParams<{ quick?: string }>();
+
+  // Opened from the home-screen widget's "＋ 記一筆": focus the input, then clear the param so the
+  // next tap focuses again even if Lumi is already on this screen.
+  useEffect(() => {
+    if (!quick) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 350);
+    router.setParams({ quick: undefined });
+    return () => clearTimeout(timer);
+  }, [quick, router]);
 
   useEffect(() => {
     return () => {
@@ -351,6 +363,7 @@ export default function HomeScreen() {
               ? `已記帳並建立「${p?.newCategoryLabel}」分類${onDate}`
               : `已記帳${onDate}`;
           }
+          onFinanceChanged();
           break;
         }
 
@@ -405,6 +418,7 @@ export default function HomeScreen() {
     setUndoing(true);
     try {
       await rollbackEntry(saved.entryId);
+      onFinanceChanged();
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       undoTimerRef.current = null;
       setLastSaved(null);
@@ -463,6 +477,7 @@ export default function HomeScreen() {
         {/* 輸入框 */}
         <View style={styles.inputCard}>
           <TextInput
+            ref={inputRef}
             style={styles.input}
             value={text}
             onChangeText={(t) => {

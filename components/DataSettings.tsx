@@ -22,6 +22,7 @@ import {
 } from '../services/backupService';
 import { useCalendar } from '../contexts/CalendarContext';
 import { syncTrackerReminders } from '../services/notificationService';
+import { onFinanceChanged } from '../services/financeEvents';
 
 const MAX_IMPORT_BYTES = 15 * 1024 * 1024;
 
@@ -100,6 +101,7 @@ export default function DataSettings() {
       const result = await importBackup(preview, mode);
       bumpRefresh();
       void syncTrackerReminders().catch(error => console.error('[DataSettings] reminder sync failed:', error));
+      onFinanceChanged();
       await refreshCounts();
 
       const action = mode === 'merge' ? '合併' : '取代';

@@ -15,7 +15,8 @@
       "permissions": [
         "android.permission.READ_CALENDAR",
         "android.permission.WRITE_CALENDAR"
-      ]
+      ],
+      "versionCode": 82
     },
     "plugins": [
       "expo-router",
@@ -27,6 +28,25 @@
         "expo-calendar",
         {
           "calendarPermission": "允許 Lumi 顯示手機行程，並把 Lumi 任務與行程同步到你選擇的日曆。"
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "LumiOverview",
+              "label": "Lumi 總覽",
+              "description": "今日支出、本月收支、待辦，一鍵記一筆",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
     ],

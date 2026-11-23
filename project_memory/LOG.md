@@ -10,6 +10,13 @@
 
 **版號：0.4.81（標準工時＋固定休息制度）**
 
+### 便利功能：記帳提醒＋Android 桌面小工具（v0.5.0，2026-11-23）
+- 使用者從四個候選（常用記帳快捷鍵、定期收支、記帳提醒、桌面小工具）選了「桌面小工具＋記帳提醒」。
+- ⭐定案 記帳提醒：本機通知無法在觸發當下查 DB，改為預排未來 7 天、每天使用者選的時間（19–23 點，預設關閉、21:00），已有紀錄（排除對帳調整）的日子與已過時間不排；設定存 settings 表 `bookkeeping_reminder`（隨備份搬家，壞值回預設）。同步不詢問權限、序列化，只在開啟時詢問。側欄新增「提醒」區段（`components/ReminderSettings.tsx`）。點通知開首頁。新增 `services/financeEvents.ts` 的 `onFinanceChanged()`：記帳新增／編輯／刪除／重置、首頁記帳與復原、備份匯入後呼叫，統一重排提醒並更新小工具。超過 7 天沒開 App 提醒會暫停（設定頁有說明）。
+- ⭐定案 桌面小工具：`react-native-android-widget@0.26.0`（2026-10 更新，peer expo>=54）。`LumiOverview` 4×2：日期、今日支出、本月支出／結餘、今天到期與逾期待辦數＋下一件、「＋ 記一筆」→ `lumi://?quick=1` 打開首頁並聚焦輸入框（聚焦後清掉參數，重複點擊仍有效）；點其他地方開 App。資料由 `services/widgetData.ts` 直接讀 SQLite（headless 任務可在 App 關閉時執行）。更新時機：記帳變動、App 啟動、切到背景、系統每 30 分鐘。`index.ts` 在 router 入口前註冊 headless handler。
+- prebuild：先在 app.json 補 `android.versionCode: 82`（避免 prebuild 把版本號重設而無法覆蓋安裝）。`expo prebuild -p android` 的 diff 逐項檢查：小工具 receiver／service／Java 類別／provider XML；另外補上 expo-secure-store 外掛先前沒套用的 Android 備份規則（排除加密 Key，避免換機還原後 Key 解不開；規則 XML 由套件內建合併）；權限順序與檔尾換行。無其他變動。
+- 驗證：check:all 通過（tracker 47：新增提醒排程／設定驗證／排除對帳調整／同步不動其他通知與不詢問權限；小工具快照的今日／本月金額、待辦只算到期與逾期、下一件排序）。打包 1 分 34 秒。APK `C:\Users\Brayden\Desktop\Lumi-0.5.0-widget.apk`，37,549,206 bytes，SHA256 `4A1500A7440808F01212DDB53C9CE28C8BD60ED5726215E7E866C135534E6D71`。⚠️ 安裝時手機已斷線，**未安裝、小工具與提醒皆未實機驗證**。
+
 ### v0.5.0：依賴修正版、問 Lumi 依問題挑資料（2026-11-23）
 - 使用者：iOS 暫緩，先做可優化的、修問題、提便利功能。
 - 依賴：`expo install --fix` 中途 ERESOLVE（鎖檔釘住 expo-router 55.0.6／@expo/log-box 55.0.7）。整份重生鎖檔會把選用依賴拉到 SDK 之外（expo-font 58、react-dom 19.3.1 要求 react 19.3.1）→ 放棄；改為從 git 還原 package.json／lock，再用單一 `npm install` 精確升級 13 個套件＋補 `expo-constants`，並把 `expo-font` 釘 ~55.0.8（消除兩份原生模組）、`react-dom` 釘 19.2.0。結果 expo 55.0.32、expo-router 55.0.18、react-native 0.83.10、expo-sqlite 55.0.20；expo-doctor 19/20（剩 non-CNG 已知架構）；`npm audit --omit=dev` 34→19（剩餘 critical／high 皆開發工具，執行期僅 expo-router→query-string→decode-uri-component，需官方修正）。⚠️ 中途一度把「已改到一半」的鎖檔當備份，後改從 git 還原。

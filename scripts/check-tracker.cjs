@@ -746,6 +746,96 @@ const clone = value => JSON.parse(JSON.stringify(value));
     assert.equal(loaded.fixedTotal, 12989);
     await db.runAsync('DELETE FROM transactions WHERE id IN (' + rows.map(() => '?').join(',') + ')', rows.map(row => row.id));
   });
+  await test('bookkeeping reminder skips recorded and past days, ignores adjustments, and syncs without prompting', async () => {
+    const bk = load('services/bookkeepingReminderService.ts');
+    const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h, 0);
+    const days = plans => plans.map(plan => plan.id.replace('lumi-bookkeeping-', '') + ' ' + plan.date.getHours() + ':' + String(plan.date.getMinutes()).padStart(2, '0'));
+    const on = {enabled: true, hour: 21, minute: 30};
+    assert.deepEqual(clone(days(bk.planBookkeepingReminders(on, new Set(), at(2026, 11, 23, 20)))), [
+      '2026-11-23 21:30', '2026-11-24 21:30', '2026-11-25 21:30', '2026-11-26 21:30', '2026-11-27 21:30', '2026-11-28 21:30', '2026-11-29 21:30']);
+    // Already past tonight's time → starts tomorrow; days with a record are skipped; month boundary is fine.
+    assert.deepEqual(clone(days(bk.planBookkeepingReminders(on, new Set(['2026-11-25', '2026-12-01']), at(2026, 11, 28, 22), 5))), [
+      '2026-11-29 21:30', '2026-11-30 21:30', '2026-12-02 21:30']);
+    assert.deepEqual(clone(bk.planBookkeepingReminders({...on, enabled: false}, new Set(), at(2026, 11, 23))), []);
+
+    assert.deepEqual(clone(await bk.getBookkeepingReminderSettings()), {enabled: false, hour: 21, minute: 0});
+    await bk.saveBookkeepingReminderSettings({enabled: true, hour: 22, minute: 0});
+    assert.deepEqual(clone(await bk.getBookkeepingReminderSettings()), {enabled: true, hour: 22, minute: 0});
+    await db.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES ('bookkeeping_reminder', '{\"enabled\":true,\"hour\":99}')");
+    assert.deepEqual(clone(await bk.getBookkeepingReminderSettings()), {enabled: false, hour: 21, minute: 0}); // corrupt → safe default
+
+    const now = new Date();
+    const iso = date => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const later = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+    const ids = [randomUUID(), randomUUID()];
+    await db.runAsync('INSERT INTO transactions (id, entry_id, type, item, amount, category, income_kind, is_adjustment, created_at) VALUES (?, NULL, ?, ?, 1, ?, NULL, ?, ?)',
+      [ids[0], 'expense', '早餐', 'food', 0, iso(tomorrow) + 'T08:00:00.000']);
+    await db.runAsync('INSERT INTO transactions (id, entry_id, type, item, amount, category, income_kind, is_adjustment, created_at) VALUES (?, NULL, ?, ?, 1, ?, NULL, ?, ?)',
+      [ids[1], 'expense', '對帳調整', 'other', 1, iso(later) + 'T08:00:00.000']);
+    const recorded = await bk.getRecordedDays(now);
+    assert.ok(recorded.has(iso(tomorrow)));
+    assert.ok(!recorded.has(iso(later))); // a reconciliation adjustment is not "logging"
+
+    const notify = load('services/notificationService.ts');
+    await bk.saveBookkeepingReminderSettings({enabled: true, hour: 23, minute: 59});
+    notificationState.granted = true;
+    notificationState.scheduled = [{identifier:'lumi-task-keep', content:{}, trigger:{}}, {identifier:'lumi-bookkeeping-stale', content:{}, trigger:{}}];
+    const prompts = notificationState.prompts;
+    await notify.syncBookkeepingReminders();
+    const mine = notificationState.scheduled.filter(item => item.identifier.startsWith('lumi-bookkeeping-'));
+    assert.ok(notificationState.scheduled.some(item => item.identifier === 'lumi-task-keep'));
+    assert.ok(!mine.some(item => item.identifier === 'lumi-bookkeeping-stale'));
+    assert.ok(!mine.some(item => item.identifier === 'lumi-bookkeeping-' + iso(tomorrow))); // recorded day skipped
+    assert.ok(mine.length >= 5 && mine.length <= 6);
+    assert.equal(mine[0].trigger.channelId, 'lumi-bookkeeping-reminders');
+    assert.deepEqual(clone(mine[0].content.data), {type: 'bookkeeping'});
+    assert.ok(notificationState.channels.some(channel => channel.id === 'lumi-bookkeeping-reminders'));
+    await Promise.all([notify.syncBookkeepingReminders(), notify.syncBookkeepingReminders()]);
+    assert.equal(notificationState.scheduled.filter(item => item.identifier.startsWith('lumi-bookkeeping-')).length, mine.length);
+    notificationState.granted = false;
+    await notify.syncBookkeepingReminders();
+    assert.equal(notificationState.scheduled.filter(item => item.identifier.startsWith('lumi-bookkeeping-')).length, 0);
+    assert.equal(notificationState.prompts, prompts); // syncing never asks for permission
+    await notify.ensureBookkeepingReminderPermission();
+    assert.equal(notificationState.prompts, prompts + 1);
+    notificationState.granted = true;
+    await bk.saveBookkeepingReminderSettings({enabled: false, hour: 21, minute: 0});
+    await notify.syncBookkeepingReminders();
+    assert.equal(notificationState.scheduled.filter(item => item.identifier.startsWith('lumi-bookkeeping-')).length, 0);
+    await db.runAsync('DELETE FROM transactions WHERE id IN (?, ?)', ids);
+    await db.runAsync("DELETE FROM settings WHERE key = 'bookkeeping_reminder'");
+  });
+  await test('widget snapshot counts today and this month, excludes adjustments, and only due or overdue tasks', async () => {
+    const widget = load('services/widgetData.ts');
+    const now = new Date(2026, 10, 23, 20, 0);
+    const tx = [
+      ['expense', 120, 0, '2026-11-23T12:00:00.000'], ['expense', 80, 0, '2026-11-23T19:00:00.000'],
+      ['expense', 99999, 1, '2026-11-23T20:00:00.000'], ['income', 5000, 0, '2026-11-23T09:00:00.000'],
+      ['expense', 300, 0, '2026-11-02T12:00:00.000'], ['expense', 777, 0, '2026-10-31T12:00:00.000'],
+    ].map(([type, amount, adjustment, at]) => [randomUUID(), type, amount, adjustment, at]);
+    for (const [id, type, amount, adjustment, at] of tx) {
+      await db.runAsync('INSERT INTO transactions (id, entry_id, type, item, amount, category, income_kind, is_adjustment, created_at) VALUES (?, NULL, ?, ?, ?, ?, NULL, ?, ?)',
+        [id, type, 'w', amount, type === 'expense' ? 'food' : null, adjustment, at]);
+    }
+    const tasks = [['逾期報告', '2026-11-20', 'low', 0], ['今天繳費', '2026-11-23', 'high', 0], ['明天開會', '2026-11-24', 'high', 0],
+      ['沒日期', null, 'high', 0], ['已完成', '2026-11-23', 'high', 1]].map(([title, due, priority, done]) => [randomUUID(), title, due, priority, done]);
+    for (const [id, title, due, priority, done] of tasks) {
+      await db.runAsync("INSERT INTO tasks (id, title, due_date, priority, tag, completed, source, created_at) VALUES (?, ?, ?, ?, NULL, ?, 'manual', '2026-11-01T00:00:00.000Z')",
+        [id, title, due, priority, done]);
+    }
+    const snap = clone(await widget.getWidgetSnapshot(now));
+    assert.equal(snap.dateLabel, '11/23 週一');
+    assert.equal(snap.todayExpense, 200); // adjustment and income excluded
+    assert.equal(snap.dueTasks, 2); // overdue + due today; not tomorrow, undated or done
+    assert.equal(snap.nextTask, '逾期報告'); // earliest due first
+    assert.equal(snap.monthExpense, 500); // 11/23 (120+80) and 11/02 (300); not 10/31, not the adjustment
+    assert.equal(snap.monthBalance, 4500);
+    await db.runAsync('DELETE FROM transactions WHERE id IN (' + tx.map(() => '?').join(',') + ')', tx.map(row => row[0]));
+    await db.runAsync('DELETE FROM tasks WHERE id IN (' + tasks.map(() => '?').join(',') + ')', tasks.map(row => row[0]));
+    const empty = clone(await widget.getWidgetSnapshot(now));
+    assert.equal(empty.todayExpense, 0);
+  });
   const anniversaries = load('services/anniversaryService.ts');
   const notes = load('services/noteService.ts');
   const classifier = load('services/classificationService.ts');
