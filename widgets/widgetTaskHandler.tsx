@@ -1,6 +1,6 @@
 import React from 'react';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
-import { getWidgetSnapshot } from '../services/widgetData';
+import { getWidgetOpacity, getWidgetSnapshot } from '../services/widgetData';
 import { LumiOverviewWidget, LUMI_WIDGET_NAME } from './LumiOverviewWidget';
 
 /** Runs in a headless JS task (the app may be closed): read SQLite and draw the widget. */
@@ -10,8 +10,8 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED': {
-      const snapshot = await getWidgetSnapshot().catch(() => null);
-      props.renderWidget(<LumiOverviewWidget snapshot={snapshot} />);
+      const [snapshot, opacity] = await Promise.all([getWidgetSnapshot().catch(() => null), getWidgetOpacity().catch(() => 100)]);
+      props.renderWidget(<LumiOverviewWidget snapshot={snapshot} opacity={opacity} />);
       break;
     }
     default:

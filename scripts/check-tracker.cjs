@@ -835,6 +835,15 @@ const clone = value => JSON.parse(JSON.stringify(value));
     await db.runAsync('DELETE FROM tasks WHERE id IN (' + tasks.map(() => '?').join(',') + ')', tasks.map(row => row[0]));
     const empty = clone(await widget.getWidgetSnapshot(now));
     assert.equal(empty.todayExpense, 0);
+    assert.equal(await widget.getWidgetOpacity(), 100); // solid by default
+    await widget.saveWidgetOpacity(40);
+    assert.equal(await widget.getWidgetOpacity(), 40);
+    await widget.saveWidgetOpacity(0);
+    assert.equal(await widget.getWidgetOpacity(), 0);
+    for (const bad of [-1, 101, 55.5]) await assert.rejects(widget.saveWidgetOpacity(bad));
+    await db.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES ('widget_appearance', 'not json')");
+    assert.equal(await widget.getWidgetOpacity(), 100);
+    await db.runAsync("DELETE FROM settings WHERE key = 'widget_appearance'");
   });
   const anniversaries = load('services/anniversaryService.ts');
   const notes = load('services/noteService.ts');

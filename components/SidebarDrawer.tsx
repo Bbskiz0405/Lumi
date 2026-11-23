@@ -15,12 +15,13 @@ import ApiSettings from './ApiSettings';
 import CalendarSettings from './CalendarSettings';
 import DataSettings from './DataSettings';
 import ReminderSettings from './ReminderSettings';
+import WidgetSettings from './WidgetSettings';
 import TechIcon from './ui/TechIcon';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DRAWER_WIDTH = Math.min(320, Math.round(SCREEN_WIDTH * 0.82));
 
-type Section = 'menu' | 'settings' | 'reminders' | 'calendar' | 'data' | 'changelog' | 'about';
+type Section = 'menu' | 'settings' | 'reminders' | 'widget' | 'calendar' | 'data' | 'changelog' | 'about';
 
 interface ReleaseEntry {
   version: string;
@@ -385,6 +386,7 @@ export default function SidebarDrawer({ visible, onClose }: Props) {
               {section === 'menu' && 'Lumi'}
               {section === 'settings' && '設定'}
               {section === 'reminders' && '提醒'}
+              {section === 'widget' && '桌面小工具'}
               {section === 'calendar' && '日曆連動'}
               {section === 'data' && '資料與備份'}
               {section === 'changelog' && '更新日誌'}
@@ -418,6 +420,11 @@ export default function SidebarDrawer({ visible, onClose }: Props) {
               <TouchableOpacity style={styles.menuItem} onPress={() => setSection('reminders')}>
                 <View style={styles.menuIcon}><TechIcon name="clock" size={18} color="#888" /></View>
                 <Text style={styles.menuLabel}>提醒</Text>
+                <TechIcon name="chevron-right" size={16} color="#444" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.menuItem} onPress={() => setSection('widget')}>
+                <View style={styles.menuIcon}><TechIcon name="grid" size={18} color="#888" /></View>
+                <Text style={styles.menuLabel}>桌面小工具</Text>
                 <TechIcon name="chevron-right" size={16} color="#444" />
               </TouchableOpacity>
               <TouchableOpacity style={styles.menuItem} onPress={() => setSection('calendar')}>
@@ -454,6 +461,12 @@ export default function SidebarDrawer({ visible, onClose }: Props) {
           {section === 'reminders' && (
             <View style={{ flex: 1 }}>
               <ReminderSettings />
+            </View>
+          )}
+
+          {section === 'widget' && (
+            <View style={{ flex: 1 }}>
+              <WidgetSettings />
             </View>
           )}
 

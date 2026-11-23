@@ -42,3 +42,24 @@ export async function getWidgetSnapshot(now = new Date()): Promise<WidgetSnapsho
     nextTask: nextTask?.title ?? null,
   };
 }
+
+/** Widget background opacity in percent (0 = fully transparent, 100 = solid). Stored with other settings, so it moves with backups. */
+export const WIDGET_OPACITY_LEVELS = [100, 80, 60, 40, 20, 0] as const;
+const APPEARANCE_KEY = 'widget_appearance';
+
+export async function getWidgetOpacity(): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', [APPEARANCE_KEY]);
+  try {
+    const opacity = Number(JSON.parse(row?.value ?? '{}').opacity);
+    return Number.isInteger(opacity) && opacity >= 0 && opacity <= 100 ? opacity : 100;
+  } catch {
+    return 100;
+  }
+}
+
+export async function saveWidgetOpacity(opacity: number): Promise<void> {
+  if (!Number.isInteger(opacity) || opacity < 0 || opacity > 100) throw new Error('透明度需為 0–100');
+  const db = await getDb();
+  await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [APPEARANCE_KEY, JSON.stringify({ opacity })]);
+}
