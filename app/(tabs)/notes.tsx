@@ -5,7 +5,9 @@ import {
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getAllNotes, createNote, deleteNote, updateNote, getCustomTags, saveCustomTags } from '../../services/noteService';
+import {
+  getAllNotes, createNote, deleteNote, updateNote, getCustomTags, saveCustomTags, setNotePinned, filterNotes, visibleNoteTags,
+} from '../../services/noteService';
 import { Note, NoteCategory } from '../../types/note';
 import { ANNIVERSARY_CATEGORY } from '../../services/anniversaryService';
 import IconButton from '../../components/ui/IconButton';
@@ -29,6 +31,7 @@ export default function NotesScreen() {
   const [loading, setLoading] = useState(true);
   const hasLoaded = useRef(false);
   const [filter, setFilter] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const [tags, setTags] = useState<string[]>(['目標']);
 
   const [editNote, setEditNote] = useState<Note | null>(null);
@@ -195,7 +198,21 @@ export default function NotesScreen() {
     ]);
   }
 
-  const filtered = filter ? notes.filter(n => n.category === filter) : notes;
+  const tagRow = visibleNoteTags(tags, notes);
+  const filtered = filterNotes(notes, query, filter);
+
+  async function togglePin(note: Note) {
+    const pinned = !note.pinned;
+    try {
+      await setNotePinned(note.id, pinned);
+      // Keep pinned notes first, newest first within each group (same order as the database query).
+      setNotes(prev => prev.map(n => n.id === note.id ? { ...n, pinned: pinned ? 1 : 0 } : n)
+        .sort((a, b) => b.pinned - a.pinned || b.created_at.localeCompare(a.created_at)));
+      if (editNote?.id === note.id) setEditNote({ ...note, pinned: pinned ? 1 : 0 });
+    } catch {
+      Alert.alert('操作失敗', '請再試一次。');
+    }
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={[]}>
@@ -208,6 +225,23 @@ export default function NotesScreen() {
         />
       </View>
 
+      <View style={styles.searchBox}>
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="搜尋筆記"
+          placeholderTextColor="#555"
+          returnKeyType="search"
+          accessibilityLabel="搜尋筆記"
+        />
+        {!!query && (
+          <TouchableOpacity onPress={() => setQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="清除搜尋">
+            <TechIcon name="close" size={16} color="#777" />
+          </TouchableOpacity>
+        )}
+      </View>
+
       <View style={styles.filterRow}>
         <TouchableOpacity
           style={[styles.filterPill, !filter && styles.filterPillActive]}
@@ -215,7 +249,7 @@ export default function NotesScreen() {
         >
           <Text style={[styles.filterText, !filter && styles.filterTextActive]}>全部</Text>
         </TouchableOpacity>
-        {tags.map((tag, i) => (
+        {tagRow.map((tag, i) => (
           <TouchableOpacity
             key={tag}
             style={[
@@ -266,12 +300,13 @@ export default function NotesScreen() {
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           renderItem={({ item }) => {
-            const tagIdx = item.category ? tags.indexOf(item.category) : -1;
+            const tagIdx = item.category ? tagRow.indexOf(item.category) : -1;
             const tagColor = tagIdx >= 0 ? getTagColor(tagIdx) : '#666';
             return (
               <TouchableOpacity
                 style={styles.noteCard}
                 onPress={() => openEdit(item)}
+                onLongPress={() => void togglePin(item)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel={`編輯筆記：${item.content}`}
@@ -279,6 +314,7 @@ export default function NotesScreen() {
                 <View style={styles.noteBody}>
                   <Text style={styles.noteContent} numberOfLines={4}>{item.content}</Text>
                   <View style={styles.noteMeta}>
+                    {!!item.pinned && <Text style={styles.pinnedBadge}>置頂</Text>}
                     <Text style={styles.noteDate}>{formatDate(item.created_at)}</Text>
                     {item.category && (
                       <View style={[styles.noteTag, { borderColor: tagColor }]}>
@@ -306,7 +342,7 @@ export default function NotesScreen() {
               <View style={{ marginBottom: 12 }}>
                 <TechIcon name="file-text" size={34} color="#333" strokeWidth={1.4} />
               </View>
-              <Text style={styles.emptyText}>{loadError ? '無法讀取筆記' : '還沒有筆記'}</Text>
+              <Text style={styles.emptyText}>{loadError ? '無法讀取筆記' : notes.length ? '找不到符合的筆記' : '還沒有筆記'}</Text>
               {loadError ? (
                 <TouchableOpacity style={styles.retryBtn} onPress={() => {
                   setLoading(true);
@@ -321,6 +357,8 @@ export default function NotesScreen() {
                 }}>
                   <Text style={styles.retryText}>重試</Text>
                 </TouchableOpacity>
+              ) : notes.length ? (
+                <Text style={styles.emptyHint}>換個關鍵字，或清除搜尋與標籤篩選</Text>
               ) : (
                 <Text style={styles.emptyHint}>在首頁輸入任何想法，會自動歸類到這裡</Text>
               )}
@@ -370,7 +408,7 @@ export default function NotesScreen() {
                     >
                       <Text style={[styles.catPillText, !editCategory && { color: '#FFFFFF' }]}>無</Text>
                     </TouchableOpacity>
-                    {tags.map((tag, i) => (
+                    {tagRow.map((tag, i) => (
                       <TouchableOpacity
                         key={tag}
                         style={[
@@ -426,6 +464,11 @@ export default function NotesScreen() {
                   <TouchableOpacity onPress={closeModal} style={styles.cancelBtn}>
                     <Text style={styles.cancelText}>關閉</Text>
                   </TouchableOpacity>
+                  {editNote && (
+                    <TouchableOpacity onPress={() => void togglePin(editNote)} style={styles.cancelBtn} accessibilityRole="button">
+                      <Text style={styles.cancelText}>{editNote.pinned ? '取消置頂' : '置頂'}</Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity onPress={() => setIsEditing(true)} style={styles.saveBtn}>
                     <Text style={styles.saveText}>編輯</Text>
                   </TouchableOpacity>
@@ -465,6 +508,9 @@ const styles = StyleSheet.create({
   noteContent: { color: '#CCCCCC', fontSize: 14, fontWeight: '300', lineHeight: 22, marginBottom: 8 },
   noteMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   noteDate: { color: '#555', fontSize: 11 },
+  pinnedBadge: { color: '#F5C242', fontSize: 11 },
+  searchBox: { marginHorizontal: 16, marginBottom: 10, minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#111111', borderWidth: 1, borderColor: '#222', borderRadius: 10, paddingHorizontal: 12 },
+  searchInput: { flex: 1, color: '#EEE', fontSize: 14, paddingVertical: 8 },
   noteTag: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1 },
   noteTagText: { fontSize: 10 },
   deleteBtn: { padding: 14, alignSelf: 'flex-start' },

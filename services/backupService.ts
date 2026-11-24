@@ -2,7 +2,7 @@ import { getDb, LATEST_DATABASE_VERSION } from './db';
 import { parseTrackerModule, parseTrackerRecord, TrackerModuleRow, TrackerRecordRow } from './trackerModuleService';
 
 export const BACKUP_FORMAT = 'lumi-backup';
-export const BACKUP_SCHEMA_VERSION = 7;
+export const BACKUP_SCHEMA_VERSION = 8;
 export const BACKUP_APP_VERSION = '0.5.0';
 
 type SqlValue = string | number | null;
@@ -119,7 +119,7 @@ const TABLES: TableSpec[] = [
       'updated_at',
     ],
   },
-  { name: 'notes', columns: ['id', 'entry_id', 'content', 'category', 'tag', 'created_at'] },
+  { name: 'notes', columns: ['id', 'entry_id', 'content', 'category', 'tag', 'pinned', 'created_at'] },
   {
     name: 'transactions',
     columns: [
@@ -167,6 +167,8 @@ const TABLES: TableSpec[] = [
   },
   { name: 'settings', columns: ['key', 'value'] },
 ];
+
+const LEGACY_NOTE_CATEGORIES: Record<string, string> = { vtuber: 'VTuber', cardgame: '卡牌', tech: '科技', life: '生活', goal: '目標' };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -250,6 +252,16 @@ function parseBackup(value: unknown): LumiBackup {
   if (value.schemaVersion <= 6) {
     if (!Array.isArray(value.data.tracker_modules)) value.data.tracker_modules = [];
     if (!Array.isArray(value.data.tracker_records)) value.data.tracker_records = [];
+  }
+  if (value.schemaVersion <= 7 && Array.isArray(value.data.notes)) {
+    // Schema 8 adds pinned notes and readable tags in place of the early built-in category codes.
+    value.data.notes.forEach(note => {
+      if (!isObject(note)) return;
+      note.pinned = 0;
+      if (typeof note.category === 'string' && note.category in LEGACY_NOTE_CATEGORIES) {
+        note.category = LEGACY_NOTE_CATEGORIES[note.category];
+      }
+    });
   }
 
   for (const table of TABLES) {

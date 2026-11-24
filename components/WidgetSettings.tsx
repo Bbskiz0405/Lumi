@@ -42,7 +42,7 @@ export default function WidgetSettings() {
         <Text style={[styles.previewSmall, shadow]}>11/23 週一</Text>
         <Text style={[styles.previewBig, shadow]}>今日支出 340</Text>
         <Text style={[styles.previewSmall, shadow]}>本月支出 13,468 · 結餘 6,142</Text>
-        <View style={styles.previewButton}><Text style={styles.previewButtonText}>＋ 記一筆</Text></View>
+        <Text style={[styles.previewSmall, shadow]}>・繳電話費　・交報告</Text>
       </View>
     </View>
 
@@ -57,7 +57,7 @@ export default function WidgetSettings() {
     </View>
 
     <Text style={[styles.title, { marginTop: 28 }]}>加到桌面</Text>
-    <Text style={styles.hint}>長按桌面空白處 →「小工具」→ 找到 Lumi →「Lumi 總覽」→ 拖到桌面。點「＋ 記一筆」會直接打開輸入框。</Text>
+    <Text style={styles.hint}>長按桌面空白處 →「小工具」→ 找到 Lumi →「Lumi 總覽」→ 拖到桌面。點小工具任何地方都會打開 Lumi。</Text>
   </ScrollView>;
 }
 
@@ -70,8 +70,6 @@ const styles = StyleSheet.create({
   preview: { position: 'absolute', left: 14, right: 14, top: 14, bottom: 14, borderRadius: 18, borderWidth: 1, padding: 12, justifyContent: 'space-between' },
   previewSmall: { color: '#C9CED3', fontSize: 11 },
   previewBig: { color: '#FFF', fontSize: 18, fontWeight: '300' },
-  previewButton: { height: 26, borderRadius: 8, backgroundColor: '#55DDAA', alignItems: 'center', justifyContent: 'center' },
-  previewButtonText: { color: '#0F0F0F', fontSize: 12 },
   shadow: { textShadowColor: '#000', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
   chip: { minHeight: 40, minWidth: 64, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#303030', borderRadius: 8, paddingHorizontal: 12 },

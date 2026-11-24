@@ -3,8 +3,6 @@ import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import type { WidgetSnapshot } from '../services/widgetData';
 
 export const LUMI_WIDGET_NAME = 'LumiOverview';
-/** Opens the home screen with the input focused (handled by the `quick` param on the home tab). */
-export const QUICK_ADD_URI = 'lumi://?quick=1';
 
 type Rgba = `rgba(${number}, ${number}, ${number}, ${number})`;
 type Shadow = { textShadowColor?: `#${string}`; textShadowRadius?: number; textShadowOffset?: { width: number; height: number } };
@@ -34,7 +32,7 @@ function Figure({ label, value, color, shadow }: { label: string; value: string;
   );
 }
 
-/** Home-screen summary: today's spending, this month, tasks due, and a one-tap "add" button. */
+/** Home-screen summary: today's spending, this month, and tasks due. Tapping anywhere opens Lumi. */
 export function LumiOverviewWidget({ snapshot, opacity = 100 }: { snapshot: WidgetSnapshot | null; opacity?: number }) {
   const colors = widgetBackground(opacity);
   const shadow = widgetTextShadow(opacity);
@@ -61,26 +59,13 @@ export function LumiOverviewWidget({ snapshot, opacity = 100 }: { snapshot: Widg
             <Figure label="本月結餘" value={money(snapshot.monthBalance)} color={snapshot.monthBalance >= 0 ? '#55DDAA' : '#FF6655'} shadow={shadow} />
             <Figure label="待辦" value={snapshot.dueTasks ? `${snapshot.dueTasks} 件` : '無'} color="#FF9944" shadow={shadow} />
           </FlexWidget>
-          {snapshot.nextTask && (
-            <TextWidget text={`下一件：${snapshot.nextTask}`} style={{ fontSize: 11, color: '#C9CED3', marginTop: 6, ...shadow }} maxLines={1} truncate="END" />
-          )}
+          {snapshot.nextTasks.map(title => (
+            <TextWidget key={title} text={`・${title}`} style={{ fontSize: 12, color: '#C9CED3', marginTop: 4, ...shadow }} maxLines={1} truncate="END" />
+          ))}
         </FlexWidget>
       ) : (
         <TextWidget text="打開 Lumi 載入資料" style={{ fontSize: 14, color: '#C9CED3', marginTop: 10, ...shadow }} />
       )}
-
-      <FlexWidget style={{ flex: 1 }} />
-      <FlexWidget
-        clickAction="OPEN_URI"
-        clickActionData={{ uri: QUICK_ADD_URI }}
-        accessibilityLabel="記一筆"
-        style={{
-          width: 'match_parent', height: 36, marginTop: 8, borderRadius: 10, backgroundColor: '#55DDAA',
-          flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
-        }}
-      >
-        <TextWidget text="＋ 記一筆" style={{ fontSize: 14, color: '#0F0F0F' }} />
-      </FlexWidget>
     </FlexWidget>
   );
 }

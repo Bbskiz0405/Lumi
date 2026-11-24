@@ -7,9 +7,32 @@ function nowISO(): string {
   return new Date().toISOString();
 }
 
+/** Pinned notes first, then newest first. */
 export async function getAllNotes(): Promise<Note[]> {
   const db = await getDb();
-  return db.getAllAsync<Note>('SELECT * FROM notes WHERE category IS NULL OR category != ? ORDER BY created_at DESC', [ANNIVERSARY_CATEGORY]);
+  return db.getAllAsync<Note>('SELECT * FROM notes WHERE category IS NULL OR category != ? ORDER BY pinned DESC, created_at DESC', [ANNIVERSARY_CATEGORY]);
+}
+
+export async function setNotePinned(id: string, pinned: boolean): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE notes SET pinned = ? WHERE id = ?', [pinned ? 1 : 0, id]);
+}
+
+/** Notes whose content or tag contains every whitespace-separated word of the query (case-insensitive). */
+export function filterNotes(notes: Note[], query: string, tag: string | null): Note[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return notes.filter(note => {
+    if (tag && note.category !== tag) return false;
+    const haystack = `${note.content} ${note.category ?? ''}`.toLowerCase();
+    return words.every(word => haystack.includes(word));
+  });
+}
+
+/** The tag row: the user's own tags, plus any tag still used by a note but missing from that list. */
+export function visibleNoteTags(tags: string[], notes: Note[]): string[] {
+  const extra = notes.map(note => note.category).filter((category): category is string =>
+    !!category && category !== ANNIVERSARY_CATEGORY && !tags.includes(category));
+  return [...tags, ...new Set(extra)];
 }
 
 export async function getRecentNotes(limit: number = 10): Promise<Note[]> {
@@ -52,6 +75,7 @@ export async function createNote(input: {
     content,
     category: input.category ?? null,
     tag: input.tag ?? null,
+    pinned: 0,
     created_at: now,
   };
   await db.runAsync(
@@ -87,16 +111,22 @@ export async function deleteNote(id: string): Promise<void> {
   await db.runAsync('DELETE FROM notes WHERE id = ?', [id]);
 }
 
+/** Everyday starting tags. The old default was only 「目標」, which is treated as "never customised". */
+export const DEFAULT_NOTE_TAGS = ['想法', '工作', '學習', '生活', '目標'];
+
 export async function getCustomTags(): Promise<string[]> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', ['note_tags']);
   if (row) {
     try {
       const tags: unknown = JSON.parse(row.value);
-      if (Array.isArray(tags) && tags.every(tag => typeof tag === 'string')) return [...new Set(tags.filter(tag => tag !== ANNIVERSARY_CATEGORY))];
+      if (Array.isArray(tags) && tags.every(tag => typeof tag === 'string')) {
+        const saved = [...new Set(tags.filter(tag => tag !== ANNIVERSARY_CATEGORY))];
+        if (!(saved.length === 1 && saved[0] === '目標')) return saved;
+      }
     } catch { /* Use built-in tags for invalid settings. */ }
   }
-  return ['目標'];
+  return DEFAULT_NOTE_TAGS;
 }
 
 export async function saveCustomTags(tags: string[]): Promise<void> {

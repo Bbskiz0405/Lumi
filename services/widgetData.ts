@@ -7,7 +7,8 @@ export interface WidgetSnapshot {
   monthExpense: number;
   monthBalance: number;
   dueTasks: number;
-  nextTask: string | null;
+  /** Up to two due-or-overdue tasks, earliest first. */
+  nextTasks: string[];
 }
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -17,7 +18,7 @@ export async function getWidgetSnapshot(now = new Date()): Promise<WidgetSnapsho
   const db = await getDb();
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const month = today.slice(0, 7);
-  const [todayRow, monthRows, taskRow, nextTask] = await Promise.all([
+  const [todayRow, monthRows, taskRow, nextTasks] = await Promise.all([
     db.getFirstAsync<{ total: number | null }>(
       `SELECT SUM(amount) AS total FROM transactions WHERE is_adjustment = 0 AND type = 'expense' AND substr(created_at, 1, 10) = ?`,
       [today]),
@@ -27,9 +28,9 @@ export async function getWidgetSnapshot(now = new Date()): Promise<WidgetSnapsho
     // Due today or overdue; undated tasks are left out so the count means "needs doing now".
     db.getFirstAsync<{ count: number }>(
       `SELECT COUNT(*) AS count FROM tasks WHERE completed = 0 AND due_date IS NOT NULL AND due_date <= ?`, [today]),
-    db.getFirstAsync<{ title: string }>(
+    db.getAllAsync<{ title: string }>(
       `SELECT title FROM tasks WHERE completed = 0 AND due_date IS NOT NULL AND due_date <= ?
-       ORDER BY due_date ASC, CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END ASC LIMIT 1`, [today]),
+       ORDER BY due_date ASC, CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END ASC LIMIT 2`, [today]),
   ]);
   const income = monthRows.find(row => row.type === 'income')?.total ?? 0;
   const expense = monthRows.find(row => row.type === 'expense')?.total ?? 0;
@@ -39,7 +40,7 @@ export async function getWidgetSnapshot(now = new Date()): Promise<WidgetSnapsho
     monthExpense: expense,
     monthBalance: income - expense,
     dueTasks: taskRow?.count ?? 0,
-    nextTask: nextTask?.title ?? null,
+    nextTasks: nextTasks.map(task => task.title),
   };
 }
 

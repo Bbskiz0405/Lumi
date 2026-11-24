@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { createTask } from '../../services/taskService';
 import { createNote } from '../../services/noteService';
 import { Anniversary, ANNIVERSARY_CATEGORY, formatAnniversary, parseAnniversaryInput } from '../../services/anniversaryService';
@@ -48,6 +48,8 @@ import TechIcon, { TechIconName } from '../../components/ui/TechIcon';
 import { getTrackerHighlights, getTrackerModules, matchingTrackerModules } from '../../services/trackerModuleService';
 import { TrackerHighlight } from '../../services/trackerInsightService';
 import { onFinanceChanged } from '../../services/financeEvents';
+import { dateForTimeOnly, parseTaskRelativeDate, parseTaskTime } from '../../utils/taskTime';
+import { NotificationPermissionError } from '../../services/notificationService';
 
 function formatDate(): string {
   const now = new Date();
@@ -76,6 +78,8 @@ function canSaveClassification(text: string, result: ClassificationResult): bool
   const amount = result.parsed?.amount;
   return typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
 }
+
+const DEFAULT_TASK_REMINDER_MINUTES = 30;
 
 function timeAgo(isoStr: string): string {
   const diff = Date.now() - new Date(isoStr).getTime();
@@ -108,17 +112,6 @@ export default function HomeScreen() {
   const [lastSaved, setLastSaved] = useState<{ entryId: string; message: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inputRef = useRef<TextInput>(null);
-  const { quick } = useLocalSearchParams<{ quick?: string }>();
-
-  // Opened from the home-screen widget's "＋ 記一筆": focus the input, then clear the param so the
-  // next tap focuses again even if Lumi is already on this screen.
-  useEffect(() => {
-    if (!quick) return;
-    const timer = setTimeout(() => inputRef.current?.focus(), 350);
-    router.setParams({ quick: undefined });
-    return () => clearTimeout(timer);
-  }, [quick, router]);
 
   useEffect(() => {
     return () => {
@@ -296,17 +289,38 @@ export default function HomeScreen() {
     try {
       entryId = await saveEntry(trimmed, result.type);
       switch (result.type) {
-        case 'TASK':
-          await createTask({
+        case 'TASK': {
+          // A spoken time ("明天下午3點開會") becomes a due time with a reminder; a time alone means its next occurrence.
+          const dueTime = parseTaskTime(trimmed);
+          const dueDate = result.parsed?.dueDate ?? parseTaskRelativeDate(trimmed) ?? (dueTime ? dateForTimeOnly(dueTime) : undefined);
+          const base = {
             title: trimmed,
-            due_date: result.parsed?.dueDate ?? null,
-            priority: 'medium',
+            due_date: dueDate ?? null,
+            due_time: dueDate ? dueTime ?? null : null,
+            priority: 'medium' as const,
             tag: null,
-            source: 'manual',
+            source: 'manual' as const,
             entry_id: entryId,
-          });
-          feedback = result.parsed?.dueDate ? `已新增任務（${result.parsed.dueDate}）` : '已新增任務';
+          };
+          let reminded = false;
+          if (base.due_time) {
+            try {
+              await createTask({ ...base, reminder_minutes: DEFAULT_TASK_REMINDER_MINUTES });
+              reminded = true;
+            } catch (error) {
+              // Without notification permission the task still matters more than its reminder.
+              if (!(error instanceof NotificationPermissionError)) throw error;
+              await createTask(base);
+            }
+          } else {
+            await createTask(base);
+          }
+          const when = [dueDate?.slice(5).replace('-', '/'), base.due_time].filter(Boolean).join(' ');
+          feedback = when
+            ? `已新增任務（${when}${reminded ? `，${DEFAULT_TASK_REMINDER_MINUTES} 分鐘前提醒` : base.due_time ? '，未開通知所以沒設提醒' : ''}）`
+            : '已新增任務';
           break;
+        }
 
         case 'FINANCE': {
           const multi = parseMultipleTransactions(trimmed);
@@ -477,7 +491,6 @@ export default function HomeScreen() {
         {/* 輸入框 */}
         <View style={styles.inputCard}>
           <TextInput
-            ref={inputRef}
             style={styles.input}
             value={text}
             onChangeText={(t) => {

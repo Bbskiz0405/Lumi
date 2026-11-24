@@ -1,7 +1,7 @@
 # STATUS — 現在的狀態與下一步
 
 > 唯一的「現在」。歷史實測與舊版細節見 LOG.md。
-> 最後更新：2026-11-23（v0.5.0）
+> 最後更新：2026-11-24（v0.5.0）
 
 ## 🚀 下一步（開工第一件事）
 
@@ -24,6 +24,11 @@
   - SafeArea／瀏海、字型、`fontWeight '300'` 在 iOS 的呈現；`Alert` 樣式不同。
   - SecureStore 存 API Key、SQLite、日曆（EventKit）、本機通知都要實測。
 - **資料**：iPhone 版是全新的資料庫。要帶 Android 資料，用 App 內「資料設定 → 匯出 JSON」→ 傳到 iPhone → 匯入（backup schema 7）。
+
+### B00. 裝上待辦／筆記改版（2026-11-24，尚未安裝）
+
+- `adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.5.0-tasks-notes.apk`（37,563,566 bytes，SHA256 `2E347BFC71D25302AFA99840FBFAB7C9AB779932E3F13858095DBBD3560A108C`）。第一次開啟會把資料庫升到 v10。
+- 實測：①小工具沒有按鈕、列出到期待辦，點任何地方開 App；②待辦頁分組（逾期／今天／明天／本週稍後／之後／沒有日期）；③首頁打「明天下午3點開會」→ 任務帶 11/25 15:00、30 分鐘前提醒；「早一點出門」不應被當時間；④筆記搜尋、長按置頂、標籤列是否有想法／工作／學習／生活／目標。
 
 ### B0. 0.5.0 小工具版實測（已安裝，待使用者確認各項）
 
@@ -49,7 +54,7 @@
 
 ## 目前階段
 
-- 版號 **0.5.0**（versionCode 82，2026-11-23），DB v9、backup schema 7。依賴已對齊 SDK 55 修正版（expo 55.0.32、react-native 0.83.10）。未升版累積改動：可收合共用月曆、記帳／財務分析拆頁、存款對帳、AI 財務分類、AI 自訂追蹤模組（r2）、推算積木 v1–v3、10/19 一整批（範本／摘要／點選日期、全 App 鍵盤修正、記帳分類優化與學習、財務結論卡、3.5 Flash-Lite 與本機先判斷、事件流容錯）。
+- 版號 **0.5.0**（versionCode 82，2026-11-23），DB **v10**、backup schema **8**（2026-11-24：筆記置頂與標籤轉換）。依賴已對齊 SDK 55 修正版（expo 55.0.32、react-native 0.83.10）。未升版累積改動：可收合共用月曆、記帳／財務分析拆頁、存款對帳、AI 財務分類、AI 自訂追蹤模組（r2）、推算積木 v1–v3、10/19 一整批（範本／摘要／點選日期、全 App 鍵盤修正、記帳分類優化與學習、財務結論卡、3.5 Flash-Lite 與本機先判斷、事件流容錯）。
 - **推算積木**：`cycle`／`duration`／`trend`，AI 只挑選、手機本機計算（`services/trackerInsightService.ts`）；日曆紫點、首頁提示、問 Lumi 引用、週期提醒。計畫 `plans/plan_20260929_tracker_insights.md`。
 - **AI 模型分流**（`services/geminiService.ts`）：quick（分類／新分類建議／模組紀錄帶入）`gemini-3.5-flash-lite`＋MINIMAL；chat（問 Lumi／財務顧問／分析／月回顧）與 deep（建立模組）`gemini-3.8-flash`＋LOW。有把握的記帳本機直接存，不呼叫 AI（`canSkipAI`）。分類 12 秒、深度 65 秒最多 3 次，不跨模型備援。
 - 測試：`npm run check:all`（Windows 用 `npm.cmd`）＝typecheck＋tracker 45＋gemini 8＋classifier（83 條＋30 條保留集＋local-first）＋ask（問 Lumi 挑資料）＋UI（silent reload＋4 支 render）。

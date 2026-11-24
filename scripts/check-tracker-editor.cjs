@@ -189,7 +189,7 @@ const Widget = load('widgets/LumiOverviewWidget.tsx', {
   react: {default: React},
   'react-native-android-widget': {FlexWidget: 'FlexWidget', TextWidget: 'TextWidget'},
 });
-const snapshot = {dateLabel: '11/23 週一', todayExpense: 340, monthExpense: 13468, monthBalance: -20, dueTasks: 2, nextTask: '繳費'};
+const snapshot = {dateLabel: '11/23 週一', todayExpense: 340, monthExpense: 13468, monthBalance: -20, dueTasks: 2, nextTasks: ['繳費', '交報告']};
 const widgetTree = opacity => flatten(Widget.LumiOverviewWidget({snapshot, opacity}));
 const solid = widgetTree(100);
 assert.equal(solid[0].props.style.backgroundColor, 'rgba(17, 17, 17, 1)');
@@ -197,12 +197,14 @@ const texts = tree => tree.filter(node => node?.type === 'TextWidget');
 assert.ok(texts(solid).every(node => !('textShadowColor' in node.props.style))); // keys absent → no default white shadow
 const clear = widgetTree(40);
 assert.equal(clear[0].props.style.backgroundColor, 'rgba(17, 17, 17, 0.4)');
-assert.ok(texts(clear).filter(node => node.props.text !== '＋ 記一筆').every(node => node.props.style.textShadowColor === '#000000'));
+assert.ok(texts(clear).every(node => node.props.style.textShadowColor === '#000000'));
 assert.equal(widgetTree(0)[0].props.style.backgroundColor, 'rgba(17, 17, 17, 0)');
 assert.ok(texts(solid).some(node => node.props.text === '今日支出 340'));
 assert.ok(solid.some(node => node?.props?.label === '本月結餘' && node.props.value === '-20' && node.props.color === '#FF6655')); // negative balance in red
 assert.ok(clear.some(node => node?.props?.label === '待辦' && node.props.shadow.textShadowColor === '#000000')); // figures get the shadow too
-assert.equal(solid.find(node => node?.props?.clickAction === 'OPEN_URI').props.clickActionData.uri, 'lumi://?quick=1');
+assert.ok(!solid.some(node => node?.props?.clickAction === 'OPEN_URI')); // no separate add button
+assert.equal(solid[0].props.clickAction, 'OPEN_APP');
+assert.deepEqual(texts(solid).filter(node => node.props.text.startsWith('・')).map(node => node.props.text), ['・繳費', '・交報告']);
 assert.ok(flatten(Widget.LumiOverviewWidget({snapshot: null})).some(node => node?.props?.text === '打開 Lumi 載入資料'));
-console.log('PASS widget renders opacity, shadows only when see-through, red negative balance, and quick-add link');
+console.log('PASS widget renders opacity, shadows only when see-through, red negative balance, and due tasks; the whole card opens the app');
 console.log('PASS insight editor renders blocks, steps offsets, toggles cycle reminders, prunes dependents and caps at four');

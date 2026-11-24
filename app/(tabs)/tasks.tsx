@@ -1,13 +1,20 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, FlatList, StyleSheet, TouchableOpacity, Text,
-  Modal, ActivityIndicator, Alert,
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Text,
+  Modal,
+  ActivityIndicator,
+  Alert,
+  SectionList,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import TaskCard from '../../components/tasks/TaskCard';
 import TaskForm from '../../components/tasks/TaskForm';
 import { getAllTasks, createTask, toggleTaskComplete } from '../../services/taskService';
+import { groupTasks } from '../../utils/taskGroups';
 import { useCalendar } from '../../contexts/CalendarContext';
 import { Task, CreateTaskInput } from '../../types/task';
 import IconButton from '../../components/ui/IconButton';
@@ -103,11 +110,18 @@ export default function TasksScreen() {
           <ActivityIndicator color="#FFFFFF" />
         </View>
       ) : (
-        <FlatList
-          data={tasks}
+        <SectionList
+          sections={groupTasks(tasks)}
           keyExtractor={item => item.id}
           contentContainerStyle={styles.list}
+          stickySectionHeadersEnabled={false}
           ItemSeparatorComponent={() => <View style={{ height: 2 }} />}
+          renderSectionHeader={({ section }) => (
+            <View style={styles.groupHeader}>
+              <Text style={[styles.groupTitle, section.key === 'overdue' && styles.groupOverdue]}>{section.title}</Text>
+              <Text style={styles.groupCount}>{section.data.length}</Text>
+            </View>
+          )}
           renderItem={({ item }) => (
             <TaskCard
               task={item}
@@ -188,6 +202,10 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '300', letterSpacing: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingBottom: 40, paddingTop: 4 },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
+  groupTitle: { color: '#8C949C', fontSize: 12, letterSpacing: 1 },
+  groupOverdue: { color: '#FF6655' },
+  groupCount: { color: '#555', fontSize: 11 },
   empty: { alignItems: 'center', marginTop: 80 },
   emptyText: { color: '#555555', fontSize: 13, letterSpacing: 1 },
   retryBtn: {

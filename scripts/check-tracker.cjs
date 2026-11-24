@@ -112,15 +112,20 @@ const clone = value => JSON.parse(JSON.stringify(value));
 
 (async () => {
   let db = await load('services/db.ts').getDb();
-  await test('fresh database migrates to v9', async () => {
-    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 9);
+  await test('fresh database migrates to v10', async () => {
+    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 10);
   });
   await test('v8 upgrade and repeated initialization preserve existing data', async () => {
     await db.runAsync('INSERT INTO entries VALUES (?, ?, ?, ?)', ['existing','old record','IDEA','2026-01-01T00:00:00Z']);
-    sql.exec('DROP TABLE tracker_records; DROP TABLE tracker_modules; PRAGMA user_version = 8;');
+    // Rebuild the v8 shape: no tracker tables, notes without the pinned column, an early category code.
+    sql.exec('DROP TABLE tracker_records; DROP TABLE tracker_modules; DROP INDEX idx_notes_pinned_created; ALTER TABLE notes DROP COLUMN pinned; PRAGMA user_version = 8;');
+    await db.runAsync("INSERT INTO notes (id, entry_id, content, category, tag, created_at) VALUES ('legacy-note', NULL, '舊筆記', 'life', NULL, '2026-01-01T00:00:00Z')");
     cache.delete(path.join(root, 'services/db.ts'));
     db = await load('services/db.ts').getDb();
-    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 9);
+    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 10);
+    const migrated = await db.getFirstAsync("SELECT category, pinned FROM notes WHERE id = 'legacy-note'");
+    assert.deepEqual({...migrated}, {category: '生活', pinned: 0}); // early code → readable tag; unpinned
+    await db.runAsync("DELETE FROM notes WHERE id = 'legacy-note'");
     assert.equal((await db.getFirstAsync('SELECT raw_input FROM entries WHERE id = ?', ['existing'])).raw_input, 'old record');
     cache.delete(path.join(root, 'services/db.ts'));
     await load('services/db.ts').getDb();
@@ -378,7 +383,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
   });
   await test('backup export/preview contains modules and rejects bad JSON, values, orphans and duplicate ids', async () => {
     snapshot = await backup.createBackup();
-    assert.equal(snapshot.schemaVersion,7);
+    assert.equal(snapshot.schemaVersion,8);
     assert.equal(backup.previewBackupJson(JSON.stringify(snapshot)).counts.trackerRecords,1);
     const badSchema = clone(snapshot); badSchema.data.tracker_modules[0].schema_json = 'broken JSON';
     assert.throws(() => backup.previewBackupJson(JSON.stringify(badSchema)));
@@ -828,7 +833,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
     assert.equal(snap.dateLabel, '11/23 週一');
     assert.equal(snap.todayExpense, 200); // adjustment and income excluded
     assert.equal(snap.dueTasks, 2); // overdue + due today; not tomorrow, undated or done
-    assert.equal(snap.nextTask, '逾期報告'); // earliest due first
+    assert.deepEqual(snap.nextTasks, ['逾期報告', '今天繳費']); // earliest due first, at most two
     assert.equal(snap.monthExpense, 500); // 11/23 (120+80) and 11/02 (300); not 10/31, not the adjustment
     assert.equal(snap.monthBalance, 4500);
     await db.runAsync('DELETE FROM transactions WHERE id IN (' + tx.map(() => '?').join(',') + ')', tx.map(row => row[0]));
@@ -844,6 +849,43 @@ const clone = value => JSON.parse(JSON.stringify(value));
     await db.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES ('widget_appearance', 'not json')");
     assert.equal(await widget.getWidgetOpacity(), 100);
     await db.runAsync("DELETE FROM settings WHERE key = 'widget_appearance'");
+  });
+  await test('notes: pinned first, search by words and tag, everyday default tags, orphan tags shown, schema 7 backups upgraded', async () => {
+    const noteService = load('services/noteService.ts');
+    assert.deepEqual(clone(await noteService.getCustomTags()), ['想法', '工作', '學習', '生活', '目標']);
+    await noteService.saveCustomTags(['目標']); // the old single default counts as "never customised"
+    assert.deepEqual(clone(await noteService.getCustomTags()), ['想法', '工作', '學習', '生活', '目標']);
+    await noteService.saveCustomTags(['讀書', '旅行']);
+    assert.deepEqual(clone(await noteService.getCustomTags()), ['讀書', '旅行']);
+    await db.runAsync("DELETE FROM settings WHERE key = 'note_tags'");
+
+    const a = await noteService.createNote({content: '週末去 Costco 買衛生紙', category: '生活'});
+    const b = await noteService.createNote({content: 'React Native 鍵盤問題筆記', category: '學習'});
+    const c = await noteService.createNote({content: '舊的 VTuber 清單', category: 'VTuber'});
+    assert.equal(a.pinned, 0);
+    await noteService.setNotePinned(a.id, true);
+    const list = clone(await noteService.getAllNotes()).filter(note => [a.id, b.id, c.id].includes(note.id));
+    assert.equal(list[0].id, a.id); // pinned first even though it is the oldest
+    assert.equal(list[0].pinned, 1);
+    const pick = (q, tag = null) => clone(noteService.filterNotes(list, q, tag)).map(note => note.id);
+    assert.deepEqual(pick('costco'), [a.id]); // case-insensitive
+    assert.deepEqual(pick('react 鍵盤'), [b.id]); // every word must match
+    assert.deepEqual(pick('', '學習'), [b.id]);
+    assert.deepEqual(pick('筆記', '生活'), []);
+    assert.deepEqual(pick('生活'), [a.id]); // the tag name is searchable too
+    assert.deepEqual(clone(noteService.visibleNoteTags(['想法', '生活'], list)), ['想法', '生活', 'VTuber', '學習']); // extra tags in note order (newest first)
+    await noteService.setNotePinned(a.id, false);
+
+    const saved = clone(await backup.createBackup());
+    assert.equal(saved.schemaVersion, 8);
+    assert.ok(saved.data.notes.every(note => 'pinned' in note));
+    const old = clone(saved);
+    old.schemaVersion = 7;
+    old.data.notes.forEach(note => { delete note.pinned; if (note.id === c.id) note.category = 'tech'; });
+    await backup.importBackup(backup.previewBackupJson(JSON.stringify(old)), 'replace');
+    const restored = await db.getFirstAsync('SELECT category, pinned FROM notes WHERE id = ?', [c.id]);
+    assert.deepEqual({...restored}, {category: '科技', pinned: 0});
+    for (const note of [a, b, c]) await noteService.deleteNote(note.id);
   });
   const anniversaries = load('services/anniversaryService.ts');
   const notes = load('services/noteService.ts');
@@ -904,7 +946,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
   });
   await test('anniversary backup restore, editing and deletion update recall without schema migration', async () => {
     const snapshot = await backup.createBackup();
-    assert.equal(snapshot.schemaVersion,7);
+    assert.equal(snapshot.schemaVersion,8);
     assert.ok(snapshot.data.notes.some(note => note.id === anniversaryNote.id && note.category === '紀念日'));
     await notes.deleteNote(anniversaryNote.id);
     assert.ok(!(await anniversaries.buildAnniversaryContext(localToday)).includes('2024-09-21'));

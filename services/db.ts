@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 const DATABASE_NAME = 'lumi.db';
-export const LATEST_DATABASE_VERSION = 9;
+export const LATEST_DATABASE_VERSION = 10;
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -277,6 +277,22 @@ async function migrateToVersion9(database: SQLite.SQLiteDatabase): Promise<void>
   });
 }
 
+/** Notes can be pinned; early built-in category codes become the readable tag names users see. */
+async function migrateToVersion10(database: SQLite.SQLiteDatabase): Promise<void> {
+  await database.withExclusiveTransactionAsync(async tx => {
+    await tx.execAsync(`
+      ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+
+      UPDATE notes SET category = CASE category WHEN 'vtuber' THEN 'VTuber' WHEN 'cardgame' THEN '卡牌' WHEN 'tech' THEN '科技' WHEN 'life' THEN '生活' WHEN 'goal' THEN '目標' ELSE category END
+      WHERE category IN ('vtuber', 'cardgame', 'tech', 'life', 'goal');
+
+      CREATE INDEX IF NOT EXISTS idx_notes_pinned_created ON notes(pinned, created_at);
+
+      PRAGMA user_version = 10;
+    `);
+  });
+}
+
 async function initDb(database: SQLite.SQLiteDatabase): Promise<void> {
   await database.execAsync(`
     PRAGMA journal_mode = WAL;
@@ -330,5 +346,10 @@ async function initDb(database: SQLite.SQLiteDatabase): Promise<void> {
 
   if (version < 9) {
     await migrateToVersion9(database);
+    version = 9;
+  }
+
+  if (version < 10) {
+    await migrateToVersion10(database);
   }
 }
