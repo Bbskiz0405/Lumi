@@ -25,7 +25,7 @@
   - SecureStore 存 API Key、SQLite、日曆（EventKit）、本機通知都要實測。
 - **資料**：iPhone 版是全新的資料庫。要帶 Android 資料，用 App 內「資料設定 → 匯出 JSON」→ 傳到 iPhone → 匯入（backup schema 7）。
 
-### B00. 裝上待辦／筆記改版（2026-11-24，尚未安裝）
+### B00. 待辦／筆記改版（2026-11-25 已安裝到 S26 Ultra，冷啟動正常無 crash，待使用者實測）
 
 - `adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.5.0-tasks-notes.apk`（37,563,566 bytes，SHA256 `2E347BFC71D25302AFA99840FBFAB7C9AB779932E3F13858095DBBD3560A108C`）。第一次開啟會把資料庫升到 v10。
 - 實測：①小工具沒有按鈕、列出到期待辦，點任何地方開 App；②待辦頁分組（逾期／今天／明天／本週稍後／之後／沒有日期）；③首頁打「明天下午3點開會」→ 任務帶 11/25 15:00、30 分鐘前提醒；「早一點出門」不應被當時間；④筆記搜尋、長按置頂、標籤列是否有想法／工作／學習／生活／目標。
