@@ -53,3 +53,42 @@ const sunday = JSON.parse(JSON.stringify(groups.groupTasks([task('週日', '2026
 assert.deepEqual(sunday.map(g => [g.key, g.data.map(t => t.title)]), [['tomorrow', ['週日']], ['later', ['週一']]]);
 assert.deepEqual(JSON.parse(JSON.stringify(groups.groupTasks([], now))), []);
 console.log('PASS task times (incl. 早一點 not a time), relative days, and grouping by when tasks are due');
+
+const upcoming = load('utils/upcoming.ts');
+const t = (id, due_date, due_time = null, completed = 0) => ({ id, title: id, due_date, due_time, completed });
+const ev = (id, start_date, end_date, start_time = null, extra = {}) => ({ id, title: id, start_date, end_date, all_day: start_time ? 0 : 1, start_time, location: null, ...extra });
+const list = JSON.parse(JSON.stringify(upcoming.buildUpcoming({
+  tasks: [t('逾期報告', '2026-11-21'), t('今天下午', '2026-11-24', '15:00'), t('週日', '2026-11-29'), t('太遠', '2026-12-01'),
+    t('做完了', '2026-11-24', null, 1), t('沒日期', null), t('最後一天', '2026-11-30')],
+  events: [ev('跨日旅行', '2026-11-22', '2026-11-25'), ev('早會', '2026-11-24', '2026-11-24', '09:30', { location: '會議室' }),
+    ev('結束了', '2026-11-20', '2026-11-23'), ev('下個月', '2026-12-05', '2026-12-05')],
+  deviceEvents: [{ id: 'g1', title: '牙醫', startDate: new Date(2026, 10, 26, 10, 0).toISOString(), allDay: false, location: '診所', isLinkedToLumi: false },
+    { id: 'g2', title: '已連結', startDate: new Date(2026, 10, 26, 11, 0).toISOString(), allDay: false, isLinkedToLumi: true },
+    { id: 'g3', title: '國定假日', startDate: '2026-11-27T00:00:00.000Z', allDay: true, isLinkedToLumi: false }],
+  anniversaries: [{ id: 'a1', name: '交往紀念', date: '2024-11-28' }, { id: 'a2', name: '生日', date: '2000-03-01' },
+    { id: 'a3', name: '未來的', date: '2026-11-29' }],
+  projections: [{ date: '2026-11-26', moduleId: 'm', moduleName: '經期', label: '下次（預測）', kind: 'next' },
+    { date: '2026-11-27', moduleId: 'm', moduleName: '經期', label: '下次（預測）', kind: 'next' },
+    { date: '2026-11-26', moduleId: 'm', moduleName: '經期', label: '經期', kind: 'range' }],
+}, now)));
+assert.deepEqual(list.map(item => [item.date, item.title, item.time ?? '', item.note ?? '']), [
+  ['2026-11-24', '逾期報告', '', '逾期 3 天'], // overdue first, shown today
+  ['2026-11-24', '跨日旅行', '', '進行中，到 11/25'], // all-day before timed
+  ['2026-11-24', '早會', '09:30', '會議室'],
+  ['2026-11-24', '今天下午', '15:00', ''],
+  ['2026-11-26', '下次（預測）', '', '經期'], // spread days listed once; ranges skipped
+  ['2026-11-26', '牙醫', '10:00', '診所'], // linked device events skipped
+  ['2026-11-27', '國定假日', '', ''], // all-day device date read from UTC
+  ['2026-11-28', '交往紀念', '', '第 2 年'],
+  ['2026-11-29', '未來的', '', '紀念日'],
+  ['2026-11-29', '週日', '', ''],
+  ['2026-11-30', '最後一天', '', ''], // through day 7
+]);
+assert.ok(list[0].overdue);
+assert.equal(upcoming.upcomingDayLabel('2026-11-24', now), '今天');
+assert.equal(upcoming.upcomingDayLabel('2026-11-25', now), '明天');
+assert.equal(upcoming.upcomingDayLabel('2026-11-28', now), '週六 11/28');
+const leap = JSON.parse(JSON.stringify(upcoming.buildUpcoming({ tasks: [], events: [], deviceEvents: [], projections: [],
+  anniversaries: [{ id: 'l', name: '閏日', date: '2024-02-29' }] }, new Date(2027, 1, 25))));
+assert.deepEqual(leap, []); // 2/29 skipped in a non-leap year, not moved to 3/1
+console.log('PASS upcoming lists overdue and next-7-day tasks, events, device events, anniversaries and predictions in day order');

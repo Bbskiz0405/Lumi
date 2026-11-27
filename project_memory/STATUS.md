@@ -25,9 +25,11 @@
   - SecureStore 存 API Key、SQLite、日曆（EventKit）、本機通知都要實測。
 - **資料**：iPhone 版是全新的資料庫。要帶 Android 資料，用 App 內「資料設定 → 匯出 JSON」→ 傳到 iPhone → 匯入（backup schema 7）。
 
-### B000. 首頁記帳確認卡可直接修改（2026-11-27，尚未安裝）
+### B000. 首頁「即將到來」＋記帳確認卡可直接修改（2026-11-27，已用 zip 傳到手機，待使用者自行安裝）
 
-- `adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.5.0-edit-finance.apk`（37,567,306 bytes，SHA256 `9A5812704C3249CAFAA6A49D4FFD90B1F0E6B4840DD98461D765192FF41DBD5E`；含 B00 全部）。
+- `adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.5.0-upcoming.apk`（37,574,562 bytes，SHA256 `7E4E4B6AE4789E55E32628835AA934BB20ADA883C2F70AAE88057AC6567E8581`；含 B00 全部）。APK 35.8 MiB 超過傳檔 30 MiB 上限，壓成 zip（20.9 MiB）再傳。
+- 即將到來（`utils/upcoming.ts` 純函式＋`services/upcomingService.ts`）：首頁最近動態上方，列今天起 7 天的未完成待辦（逾期顯示在今天、紅字「逾期 N 天」）、Lumi 行程（跨日進行中顯示在今天）、手機行事曆（已連結 Lumi 的跳過）、紀念日（第 N 年）、模組推算（只列 next，± 天數只列一次）；先顯示 5 項可展開。點：待辦→任務頁、推算→模組、手機行程→系統行事曆、其他→日曆頁。
+- 實測：首頁有「即將到來」，內容與日曆／待辦一致；點各項跳對頁面。
 - 改動：確認卡單筆記帳可切 支出／收入、改金額、選分類（收入選固定／額外）；金額前寫 `+`／`-` 直接決定收支（「刮刮樂 +800」→ 收入，AI 判斷也會被覆蓋），多筆時每個正負號各管自己那筆，品項名不帶正負號。
 - 實測：打「刮刮樂 +800」應為收入；故意打會被判錯的內容，在卡片上切收支、改金額、換分類後確認，記帳頁內容要一致。
 

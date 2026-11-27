@@ -50,6 +50,9 @@ import { TrackerHighlight } from '../../services/trackerInsightService';
 import { onFinanceChanged } from '../../services/financeEvents';
 import { dateForTimeOnly, parseTaskRelativeDate, parseTaskTime } from '../../utils/taskTime';
 import { NotificationPermissionError } from '../../services/notificationService';
+import { getUpcoming } from '../../services/upcomingService';
+import { openDeviceCalendarEvent } from '../../services/calendarIntegrationService';
+import { UpcomingItem, UpcomingKind, upcomingDayLabel } from '../../utils/upcoming';
 
 function formatDate(): string {
   const now = new Date();
@@ -80,6 +83,15 @@ function canSaveClassification(text: string, result: ClassificationResult): bool
 }
 
 const DEFAULT_TASK_REMINDER_MINUTES = 30;
+
+const UPCOMING_PREVIEW = 5;
+const UPCOMING_CONFIG: Record<UpcomingKind, { icon: TechIconName; color: string; label: string }> = {
+  task: { icon: 'check-square', color: '#FF9944', label: '待辦' },
+  event: { icon: 'calendar', color: '#88AAFF', label: '行程' },
+  device: { icon: 'calendar', color: '#88AAFF', label: '手機行事曆' },
+  anniversary: { icon: 'target', color: '#FF88BB', label: '紀念日' },
+  tracker: { icon: 'activity', color: '#C9A0FF', label: '推算' },
+};
 
 const INCOME_KIND_OPTIONS: { value: 'fixed' | 'extra'; label: string }[] = [
   { value: 'extra', label: '額外收入' },
@@ -117,6 +129,8 @@ export default function HomeScreen() {
   const [lastSaved, setLastSaved] = useState<{ entryId: string; message: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [amountText, setAmountText] = useState('');
+  const [upcoming, setUpcoming] = useState<UpcomingItem[]>([]);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -146,6 +160,13 @@ export default function HomeScreen() {
         })
         .catch(() => {
           if (active) setHighlights([]);
+        });
+      getUpcoming()
+        .then(items => {
+          if (active) setUpcoming(items);
+        })
+        .catch(() => {
+          if (active) setUpcoming([]);
         });
       return () => {
         active = false;
@@ -761,6 +782,57 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* 即將到來：七天內到期的待辦（含逾期）、行程、紀念日、模組推算 */}
+        {upcoming.length > 0 && (
+          <View style={styles.recentSection}>
+            <Text style={styles.recentTitle}>即將到來</Text>
+            {(showAllUpcoming ? upcoming : upcoming.slice(0, UPCOMING_PREVIEW)).map((item, index, shown) => {
+              const cfg = UPCOMING_CONFIG[item.kind];
+              const newDay = index === 0 || shown[index - 1].date !== item.date;
+              function handleUpcomingPress() {
+                if (item.kind === 'task' && item.targetId) router.push(`/task/${item.targetId}`);
+                else if (item.kind === 'tracker' && item.targetId) router.push({ pathname: '/module/[id]', params: { id: item.targetId } });
+                else if (item.kind === 'device' && item.targetId) {
+                  openDeviceCalendarEvent(item.targetId).catch(() => router.push('/(tabs)/calendar'));
+                } else router.push('/(tabs)/calendar');
+              }
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  style={styles.recentItem}
+                  onPress={handleUpcomingPress}
+                  activeOpacity={0.6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${upcomingDayLabel(item.date)} ${item.time ?? ''} ${cfg.label}：${item.title}${item.note ? `，${item.note}` : ''}`}
+                >
+                  <Text style={[styles.upcomingDay, item.overdue && { color: '#FF6B6B' }]} numberOfLines={1}>
+                    {newDay ? upcomingDayLabel(item.date) : ''}
+                  </Text>
+                  <View style={styles.recentIcon}>
+                    <TechIcon name={cfg.icon} size={15} color={cfg.color} />
+                  </View>
+                  <Text style={styles.recentText} numberOfLines={1}>{item.title}</Text>
+                  {item.note && (
+                    <Text style={[styles.recentSub, { color: item.overdue ? '#FF6B6B' : '#555' }]} numberOfLines={1}>{item.note}</Text>
+                  )}
+                  {item.time && <Text style={styles.upcomingTime}>{item.time}</Text>}
+                </TouchableOpacity>
+              );
+            })}
+            {upcoming.length > UPCOMING_PREVIEW && (
+              <TouchableOpacity
+                style={styles.upcomingMore}
+                onPress={() => setShowAllUpcoming(value => !value)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.upcomingMoreText}>
+                  {showAllUpcoming ? '收起' : `還有 ${upcoming.length - UPCOMING_PREVIEW} 項`}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
         {/* 最近動態 */}
         {recentItems.length > 0 && (
           <View style={styles.recentSection}>
@@ -1068,5 +1140,24 @@ const styles = StyleSheet.create({
   recentTime: {
     color: '#333',
     fontSize: 10,
+  },
+  upcomingDay: {
+    width: 64,
+    color: '#666',
+    fontSize: 11,
+  },
+  upcomingTime: {
+    color: '#777',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  upcomingMore: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  upcomingMoreText: {
+    color: '#55DDAA',
+    fontSize: 12,
   },
 });
