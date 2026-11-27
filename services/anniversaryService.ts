@@ -71,16 +71,27 @@ export function readAnniversary(content: string): Anniversary | null {
   return match && match[1].trim() && validDate(match[2]) ? { name: match[1].trim(), date: match[2] } : null;
 }
 
-/** Only explicit declarations are captured; questions and purchases remain ordinary input. */
+const SPECIAL_DAY = '(?:紀念日|生日|[週周]年|忌日)';
+// Plans around a special day ("今天要準備紀念日", "買生日蛋糕") are tasks or purchases, not the day itself.
+const NOT_A_DAY = /要|準備|買|訂|記得|提醒|慶祝|禮物|蛋糕|聚餐/;
+
+/**
+ * A special day plus one date, in either order, with or without 是:
+ * 「交往紀念日 11/28」「2024/11/28 是交往紀念日」「媽媽生日：3月15日」「今天結婚十週年」.
+ * Questions, purchases (a leftover amount) and plans are left as ordinary input.
+ */
 export function parseAnniversaryInput(input: string, now = new Date()): Anniversary | null {
-  const text = input.trim().replace(/[。！!]$/, '');
-  if (/[?？\n]|什麼|甚麼|哪天|哪一天|何時|是不是|是否/.test(text)) return null;
-  const dateToken = '(今天|昨天|明天|\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|(?:\\d{4}年)?\\d{1,2}月\\d{1,2}[日號])';
-  const forward = new RegExp(`^(?:幫我記住[，,：:]?\\s*|記住[，,：:]?\\s*)?${dateToken}\\s*是\\s*(.{1,80}(?:紀念日|生日))$`).exec(text);
-  const reverse = new RegExp(`^(.{1,80}(?:紀念日|生日))\\s*是\\s*${dateToken}$`).exec(text);
+  const text = input.trim().replace(/[。！!]$/, '').replace(/^(?:幫我記住|記住)[，,：:\s]*/, '');
+  if (/[?？\n]|什麼|甚麼|哪天|哪一天|何時|是不是|是否|幾/.test(text)) return null;
+  const dateToken = '(今天|昨天|明天|\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|(?:\\d{4}年)?\\d{1,2}月\\d{1,2}[日號]?|\\d{1,2}[/.]\\d{1,2})';
+  const sep = '\\s*(?:是|：|:|，|,)?\\s*';
+  const forward = new RegExp(`^${dateToken}${sep}(.{1,80}?${SPECIAL_DAY})$`).exec(text);
+  const reverse = forward ? null : new RegExp(`^(.{1,80}?${SPECIAL_DAY})${sep}${dateToken}$`).exec(text);
   if (!forward && !reverse) return null;
   const token = forward ? forward[1] : reverse![2];
-  const name = (forward ? forward[2] : reverse![1]).trim();
+  const name = (forward ? forward[2] : reverse![1]).trim().replace(/^(?:是|：|:)\s*/, '').replace(/\s*(?:是|：|:)$/, '');
+  // Any digit left in the name (other than "10週年") is an amount or a second date.
+  if (!name || NOT_A_DAY.test(name) || /\d/.test(name.replace(/\d+\s*[週周]年/, ''))) return null;
   let date: string;
   if (['今天', '昨天', '明天'].includes(token)) {
     const day = new Date(now);

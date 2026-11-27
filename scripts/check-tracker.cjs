@@ -902,6 +902,16 @@ const clone = value => JSON.parse(JSON.stringify(value));
     assert.equal(anniversaries.parseAnniversaryInput('昨天是交往紀念日', new Date(2026,0,1)).date,'2025-12-31');
     for (const text of ['2026-02-29是交往紀念日','2026-13-01是媽媽生日','2026-04-31是結婚紀念日']) assert.throws(() => parse(text));
     for (const text of ['今天是什麼紀念日','交往紀念日是什麼時候？','今天是媽媽生日嗎？','紀念日禮物250','午餐250','今天是媽媽生日，買蛋糕500','今天要準備紀念日']) assert.equal(parse(text),null);
+    // Without 是, either order, short dates
+    assert.deepEqual(parse('交往紀念日 2024/11/28'), {name:'交往紀念日',date:'2024-11-28'});
+    assert.deepEqual(parse('11/28 交往紀念日'), {name:'交往紀念日',date:'2026-11-28'});
+    assert.deepEqual(parse('媽媽生日 3/15'), {name:'媽媽生日',date:'2026-03-15'});
+    assert.deepEqual(parse('媽媽生日：3月15號'), {name:'媽媽生日',date:'2026-03-15'});
+    assert.deepEqual(parse('今天結婚十週年'), {name:'結婚十週年',date:'2026-09-21'});
+    assert.deepEqual(parse('公司10週年 2020.6.1'), {name:'公司10週年',date:'2020-06-01'});
+    assert.deepEqual(parse('爺爺忌日 8月3日'), {name:'爺爺忌日',date:'2026-08-03'});
+    assert.deepEqual(parse('幫我記住 11/28 是我們的交往紀念日'), {name:'我們的交往紀念日',date:'2026-11-28'});
+    for (const text of ['生日禮物 1200','3/15 生日蛋糕 500','生日聚餐 11/28','媽媽生日 3/15 訂餐廳','交往幾週年','生日快樂','11/28 買紀念日禮物']) assert.equal(parse(text),null,text);
   });
   let anniversaryNote;
   await test('anniversary notes support validated editing, fixed tag discovery and existing undo', async () => {
