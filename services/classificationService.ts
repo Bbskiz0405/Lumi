@@ -171,7 +171,7 @@ export function extractAmount(text: string): number | null {
 /** The purchase name stored on a transaction: no amount, currency or date words. */
 export function extractItemName(text: string): string {
   const item = stripDates(normalizeMoneyText(text))
-    .replace(/\$?\s*\d+(?:\.\d+)?\s*(?:元|塊)?/g, ' ')
+    .replace(/[+＋\-－−]?\s*\$?\s*\d+(?:\.\d+)?\s*(?:元|塊)?/g, ' ')
     .replace(/[\s,，、:：]+/g, ' ')
     .trim();
   return item || text.trim();
@@ -181,7 +181,17 @@ function incomeKindOf(text: string): 'fixed' | 'extra' {
   return FIXED_INCOME_KEYWORDS.some(word => text.includes(word)) ? 'fixed' : 'extra';
 }
 
+/** A sign written right before the amount ("刮刮樂 +800", "-120") states the direction outright. */
+export function explicitTransactionType(text: string): 'income' | 'expense' | undefined {
+  const normalized = normalizeMoneyText(text);
+  if (/(?:^|[\s(（])[+＋]\s*\$?\s*\d/.test(normalized)) return 'income';
+  if (/(?:^|[\s(（])[-－−]\s*\$?\s*\d/.test(normalized)) return 'expense';
+  return undefined;
+}
+
 function isIncomeText(lower: string): boolean {
+  const sign = explicitTransactionType(lower);
+  if (sign) return sign === 'income';
   return INCOME_KEYWORDS.some(kw => lower.includes(kw));
 }
 
@@ -206,7 +216,7 @@ export interface ParsedTransaction {
   incomeKind?: 'fixed' | 'extra';
 }
 
-const MULTI_ITEM_PATTERN = /([^\d\s$元塊]+)\s*\$?\s*(\d+(?:\.\d+)?)\s*(?:元|塊)?/g;
+const MULTI_ITEM_PATTERN = /([^\d\s$元塊+＋]+)\s*([+＋\-－−])?\s*\$?\s*(\d+(?:\.\d+)?)\s*(?:元|塊)?/g;
 
 export function parseMultipleTransactions(text: string): ParsedTransaction[] {
   if (TIME_CONTEXT.test(text)) return [];
@@ -219,15 +229,18 @@ export function parseMultipleTransactions(text: string): ParsedTransaction[] {
   MULTI_ITEM_PATTERN.lastIndex = 0;
 
   while ((match = MULTI_ITEM_PATTERN.exec(clean)) !== null) {
-    const item = match[1].replace(/[,，、:：]/g, ' ').trim();
-    const amount = parseFloat(match[2]);
+    // A sign next to this amount ("刮刮樂 +800 午餐 -120") decides this item alone.
+    const sign = match[2] ?? match[1].match(/[-－−]$/)?.[0];
+    const item = match[1].replace(/[,，、:：]/g, ' ').replace(/[-－−]+$/, '').trim();
+    const amount = parseFloat(match[3]);
+    const income = sign ? sign === '+' || sign === '＋' : isIncome;
     if (item && amount > 0 && amount < 10_000_000) {
       results.push({
         item,
         amount,
-        category: isIncome ? '' : guessExpenseCategory(item.toLowerCase()),
-        transactionType: isIncome ? 'income' : 'expense',
-        ...(isIncome ? { incomeKind: incomeKindOf(item) } : {}),
+        category: income ? '' : guessExpenseCategory(item.toLowerCase()),
+        transactionType: income ? 'income' : 'expense',
+        ...(income ? { incomeKind: incomeKindOf(item) } : {}),
       });
     }
   }

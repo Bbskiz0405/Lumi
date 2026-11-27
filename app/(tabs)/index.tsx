@@ -18,7 +18,6 @@ import {
   createCategoryMeta,
   createTransaction,
   DEFAULT_EXPENSE_CATEGORIES,
-  findCategoryMeta,
   getExpenseCategories,
   saveExpenseCategories,
 } from '../../services/financeService';
@@ -33,6 +32,7 @@ import {
   getLearnedCategory,
   parseFinanceDate,
   canSkipAI,
+  explicitTransactionType,
 } from '../../services/classificationService';
 import { classifyTextWithAI } from '../../services/geminiService';
 import { ClassifiedType } from '../../types/entry';
@@ -81,6 +81,11 @@ function canSaveClassification(text: string, result: ClassificationResult): bool
 
 const DEFAULT_TASK_REMINDER_MINUTES = 30;
 
+const INCOME_KIND_OPTIONS: { value: 'fixed' | 'extra'; label: string }[] = [
+  { value: 'extra', label: '額外收入' },
+  { value: 'fixed', label: '固定收入' },
+];
+
 function timeAgo(isoStr: string): string {
   const diff = Date.now() - new Date(isoStr).getTime();
   const mins = Math.floor(diff / 60000);
@@ -111,6 +116,7 @@ export default function HomeScreen() {
   const sourceRef = useRef<'ai' | 'local'>('local');
   const [lastSaved, setLastSaved] = useState<{ entryId: string; message: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
+  const [amountText, setAmountText] = useState('');
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -118,6 +124,12 @@ export default function HomeScreen() {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     };
   }, []);
+
+  // 金額欄跟著判斷結果走，但使用者打到一半（如「12.」）不被覆蓋。
+  const parsedAmount = classification?.parsed?.amount;
+  useEffect(() => {
+    setAmountText(prev => (prev !== '' && Number(prev) === parsedAmount) ? prev : parsedAmount ? String(parsedAmount) : '');
+  }, [parsedAmount, classification?.type]);
 
   useFocusEffect(
     useCallback(() => {
@@ -202,16 +214,18 @@ export default function HomeScreen() {
             : undefined;
           const localParsed = localFinance.type === 'FINANCE' ? localFinance.parsed : undefined;
           const date = ai.date ?? localParsed?.date;
+          // 使用者寫了正負號（「刮刮樂 +800」）就照寫的，不讓 AI 猜反。
+          const transactionType = explicitTransactionType(trimmed) ?? ai.transactionType;
           result = {
             type: 'FINANCE',
             confidence: 'high',
             parsed: {
               amount: ai.amount,
               // AI 漏掉分類或只給 other 時，保留本機能辨識出的更具體分類。
-              category: ai.transactionType === 'income' ? undefined : resolvedCategory,
-              newCategoryLabel: ai.transactionType === 'income' ? undefined : newCategoryLabel,
-              transactionType: ai.transactionType,
-              ...(ai.transactionType === 'income' ? { incomeKind: ai.incomeKind ?? localParsed?.incomeKind ?? 'extra' } : {}),
+              category: transactionType === 'income' ? undefined : resolvedCategory ?? 'other',
+              newCategoryLabel: transactionType === 'income' ? undefined : newCategoryLabel,
+              transactionType,
+              ...(transactionType === 'income' ? { incomeKind: ai.incomeKind ?? localParsed?.incomeKind ?? 'extra' } : {}),
               ...(date ? { date } : {}),
             },
           };
@@ -263,6 +277,25 @@ export default function HomeScreen() {
     } else {
       setClassification(result);
     }
+  }
+
+  function updateParsed(patch: Partial<NonNullable<ClassificationResult['parsed']>>) {
+    setClassification(current => current && { ...current, parsed: { ...current.parsed, ...patch } });
+  }
+
+  function setTransactionType(kind: 'income' | 'expense') {
+    const parsed = classification?.parsed;
+    if ((parsed?.transactionType ?? 'expense') === kind) return;
+    updateParsed(kind === 'income'
+      ? { transactionType: 'income', category: undefined, newCategoryLabel: undefined, incomeKind: parsed?.incomeKind ?? 'extra' }
+      : { transactionType: 'expense', category: 'other', incomeKind: undefined });
+  }
+
+  function handleAmountChange(value: string) {
+    const clean = value.replace(/[^\d.]/g, '');
+    setAmountText(clean);
+    const amount = parseFloat(clean);
+    updateParsed({ amount: amount > 0 && amount < 10_000_000 ? amount : undefined });
   }
 
   function handleChangeType(newType: ClassifiedType) {
@@ -587,23 +620,92 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            {classification.type === 'FINANCE' && classification.parsed && (
+            {classification.type === 'FINANCE' && parseMultipleTransactions(text.trim()).length >= 2 && (
               <View style={styles.parsePreview}>
                 <Text style={styles.parseText}>
-                  {parseMultipleTransactions(text.trim()).length >= 2
-                    ? `將建立 ${parseMultipleTransactions(text.trim()).length} 筆記帳，確認後一次儲存`
-                    : `${classification.parsed.transactionType === 'income' ? '收入' : '支出'}${
-                        classification.parsed.amount ? ` $${classification.parsed.amount}` : '（請確認金額）'
-                      }${
-                        classification.parsed.newCategoryLabel
-                          ? ` · 新分類：${classification.parsed.newCategoryLabel}`
-                          : classification.parsed.category
-                          ? ` · ${findCategoryMeta(expenseCategories, classification.parsed.category).label}`
-                          : ''
-                      }`}
+                  {`將建立 ${parseMultipleTransactions(text.trim()).length} 筆記帳，確認後一次儲存`}
                 </Text>
               </View>
             )}
+
+            {/* 單筆記帳：判斷錯了直接在這裡改收支、金額、分類 */}
+            {classification.type === 'FINANCE' && parseMultipleTransactions(text.trim()).length < 2 && (() => {
+              const parsed = classification.parsed ?? {};
+              const isIncome = parsed.transactionType === 'income';
+              return (
+                <View style={styles.parsePreview}>
+                  <View style={styles.editRow}>
+                    {(['expense', 'income'] as const).map(kind => {
+                      const active = (kind === 'income') === isIncome;
+                      return (
+                        <TouchableOpacity
+                          key={kind}
+                          style={[styles.editChip, active && styles.editChipActive]}
+                          onPress={() => setTransactionType(kind)}
+                          accessibilityRole="button"
+                          accessibilityLabel={kind === 'income' ? '改為收入' : '改為支出'}
+                          accessibilityState={{ selected: active }}
+                        >
+                          <Text style={[styles.editChipText, active && styles.editChipTextActive]}>
+                            {kind === 'income' ? '收入' : '支出'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    <View style={styles.amountBox}>
+                      <Text style={styles.amountPrefix}>$</Text>
+                      <TextInput
+                        style={styles.amountInput}
+                        value={amountText}
+                        onChangeText={handleAmountChange}
+                        keyboardType="decimal-pad"
+                        placeholder="金額"
+                        placeholderTextColor="#3A3A3A"
+                        accessibilityLabel="金額"
+                      />
+                    </View>
+                  </View>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.editCategories}>
+                    {isIncome
+                      ? INCOME_KIND_OPTIONS.map(kind => {
+                          const active = (parsed.incomeKind ?? 'extra') === kind.value;
+                          return (
+                            <TouchableOpacity
+                              key={kind.value}
+                              style={[styles.editChip, active && styles.editChipActive]}
+                              onPress={() => updateParsed({ incomeKind: kind.value })}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                            >
+                              <Text style={[styles.editChipText, active && styles.editChipTextActive]}>{kind.label}</Text>
+                            </TouchableOpacity>
+                          );
+                        })
+                      : [
+                          ...(parsed.newCategoryLabel ? [{ value: '__new__', label: `＋${parsed.newCategoryLabel}` }] : []),
+                          ...expenseCategories,
+                        ].map(category => {
+                          const active = category.value === '__new__'
+                            ? true
+                            : !parsed.newCategoryLabel && (parsed.category ?? 'other') === category.value;
+                          return (
+                            <TouchableOpacity
+                              key={category.value}
+                              style={[styles.editChip, active && styles.editChipActive]}
+                              onPress={() => category.value !== '__new__' &&
+                                updateParsed({ category: category.value, newCategoryLabel: undefined })}
+                              accessibilityRole="button"
+                              accessibilityLabel={`分類：${category.label}`}
+                              accessibilityState={{ selected: active }}
+                            >
+                              <Text style={[styles.editChipText, active && styles.editChipTextActive]}>{category.label}</Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                  </ScrollView>
+                </View>
+              );
+            })()}
 
             <View style={styles.classActions}>
               <TouchableOpacity onPress={handleCancel} style={styles.cancelBtn}>
@@ -822,6 +924,55 @@ const styles = StyleSheet.create({
     color: '#55DDAA',
     fontSize: 13,
     fontWeight: '300',
+  },
+  editRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editChip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#2A2A2A',
+    borderRadius: 7,
+    paddingHorizontal: 12,
+  },
+  editChipActive: {
+    borderColor: '#55DDAA',
+    backgroundColor: '#55DDAA15',
+  },
+  editChipText: {
+    color: '#666',
+    fontSize: 13,
+  },
+  editChipTextActive: {
+    color: '#55DDAA',
+  },
+  amountBox: {
+    flex: 1,
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#2A2A2A',
+    borderRadius: 7,
+    paddingHorizontal: 10,
+  },
+  amountPrefix: {
+    color: '#55DDAA',
+    fontSize: 14,
+    marginRight: 4,
+  },
+  amountInput: {
+    flex: 1,
+    color: '#E8E8E8',
+    fontSize: 15,
+    paddingVertical: 4,
+  },
+  editCategories: {
+    gap: 8,
+    paddingTop: 10,
   },
   classActions: {
     flexDirection: 'row',

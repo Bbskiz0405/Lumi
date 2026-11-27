@@ -25,6 +25,12 @@
   - SecureStore 存 API Key、SQLite、日曆（EventKit）、本機通知都要實測。
 - **資料**：iPhone 版是全新的資料庫。要帶 Android 資料，用 App 內「資料設定 → 匯出 JSON」→ 傳到 iPhone → 匯入（backup schema 7）。
 
+### B000. 首頁記帳確認卡可直接修改（2026-11-27，尚未安裝）
+
+- `adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.5.0-edit-finance.apk`（37,567,306 bytes，SHA256 `9A5812704C3249CAFAA6A49D4FFD90B1F0E6B4840DD98461D765192FF41DBD5E`；含 B00 全部）。
+- 改動：確認卡單筆記帳可切 支出／收入、改金額、選分類（收入選固定／額外）；金額前寫 `+`／`-` 直接決定收支（「刮刮樂 +800」→ 收入，AI 判斷也會被覆蓋），多筆時每個正負號各管自己那筆，品項名不帶正負號。
+- 實測：打「刮刮樂 +800」應為收入；故意打會被判錯的內容，在卡片上切收支、改金額、換分類後確認，記帳頁內容要一致。
+
 ### B00. 待辦／筆記改版（2026-11-25 已安裝到 S26 Ultra，冷啟動正常無 crash，待使用者實測）
 
 - `adb -s R5GL75NTH4Y install -r C:\Users\Brayden\Desktop\Lumi-0.5.0-tasks-notes.apk`（37,563,566 bytes，SHA256 `2E347BFC71D25302AFA99840FBFAB7C9AB779932E3F13858095DBBD3560A108C`）。第一次開啟會把資料庫升到 v10。
