@@ -63,6 +63,7 @@ const CASES = [
   I('發票中獎 200', 200, 'extra'), I('收到紅包 2000', 2000, 'extra'), I('接案收入 8000', 8000, 'extra'),
   I('利息 35', 35, 'extra'), I('退款 499', 499, 'extra'),
   // An explicit sign wins over guessing
+  E('晚餐100+50', 'food', 150), E('晚餐 100 + 50', 'food', 150), E('晚餐 100+50+30', 'food', 180), E('房租 1.2萬+500', 'housing', 12500),
   I('刮刮樂 +800', 800, 'extra'), I('+300 撿到錢', 300, 'extra'), E('收到帳單 -450', 'other', 450),
   // Not finance
   T('明天要交報告'), T('記得繳電話費'), T('下週三開會'), T('提醒我買牛奶'), T('後天下午3點看牙醫'),
@@ -139,6 +140,10 @@ assert.equal(classifier.explicitTransactionType('2026-11-20 午餐 120'), undefi
 assert.equal(classifier.explicitTransactionType('Wi-Fi 300'), undefined);
 assert.equal(classifier.extractItemName('刮刮樂 +800'), '刮刮樂');
 assert.equal(classifier.extractItemName('Wi-Fi 300'), 'Wi-Fi');
+assert.equal(classifier.extractItemName('晚餐100+50'), '晚餐');
+assert.equal(classifier.parseMultipleTransactions('晚餐 100+50').length, 1); // a sum is one record, not two
+assert.deepEqual(JSON.parse(JSON.stringify(classifier.parseMultipleTransactions('午餐120+飲料50'))).map(t => [t.item, t.amount]),
+  [['午餐', 120], ['飲料', 50]]); // named parts stay separate records
 assert.deepEqual(JSON.parse(JSON.stringify(classifier.parseMultipleTransactions('刮刮樂 +800 午餐 -120'))).map(t => [t.item, t.transactionType]),
   [['刮刮樂', 'income'], ['午餐', 'expense']]); // each sign decides its own item
 assert.deepEqual(JSON.parse(JSON.stringify(classifier.parseMultipleTransactions('早餐 50 午餐-120'))).map(t => [t.item, t.transactionType]),

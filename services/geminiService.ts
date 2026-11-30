@@ -779,6 +779,8 @@ ${categoryList}
 輸入「想做一個個人管理 app」→ {"type":"IDEA"}
 輸入「昨天 珍奶 60」→ {"type":"FINANCE","amount":60,"category":"food","transactionType":"expense","date":"<昨天的日期>"}
 輸入「房租 1.2萬」→ {"type":"FINANCE","amount":12000,"category":"housing","transactionType":"expense"}
+輸入「晚餐 100+50」→ {"type":"FINANCE","amount":150,"category":"food","transactionType":"expense"}（數字之間的 + 是加總）
+輸入「刮刮樂 +800」→ {"type":"FINANCE","amount":800,"transactionType":"income","incomeKind":"extra"}（金額前的 + 代表收入）
 輸入「薪水 30000 入帳」→ {"type":"FINANCE","amount":30000,"transactionType":"income","incomeKind":"fixed"}
 輸入「存款 5000」→ {"type":"FINANCE","amount":5000,"transactionType":"income"}`;
 }

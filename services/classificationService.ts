@@ -146,7 +146,10 @@ export function normalizeMoneyText(text: string): string {
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
     .replace(/(\d+(?:\.\d+)?)\s*(萬|千|[kK])(?![a-zA-Z])/g, (_, number: string, unit: string) =>
       String(Math.round(Number(number) * (unit === '萬' ? 10000 : 1000))))
-    .replace(/NT\$?/gi, '$');
+    .replace(/NT\$?/gi, '$')
+    // "100+50" adds up to one amount; a "+" with no number before it ("刮刮樂 +800") is a sign, not a sum.
+    .replace(/\d+(?:\.\d+)?(?:\s*[+＋]\s*\d+(?:\.\d+)?)+/g, sum =>
+      String(Math.round(sum.split(/[+＋]/).reduce((total, part) => total + Number(part.trim()), 0) * 100) / 100));
 }
 
 const TIME_CONTEXT = /(?:早上|上午|中午|下午|傍晚|晚上|凌晨|今天|明天|後天)\s*\d|^\d{1,2}\s*[點時:：.]|[\d]\s*[點時]/;
