@@ -31,6 +31,17 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.5.1',
+    date: '2026-11-30',
+    notes: [
+      '桌面小工具：今日／本月支出、結餘與到期待辦，背景透明度可調；新增每晚記帳提醒',
+      '首頁新增「即將到來」：七天內的待辦、行程、紀念日與推算一次看',
+      '待辦依逾期／今天／明天分組，打「明天下午3點開會」自動帶時間並提醒；筆記可搜尋、置頂',
+      '記帳確認卡可直接改收支、金額與分類；「+800」記為收入，「晚餐100+50」自動加總',
+      '紀念日更好記：「交往紀念日 11/28」「媽媽生日 3/15」不用寫「是」也認得',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-11-23',
     notes: [
@@ -324,7 +335,7 @@ const RELEASES: ReleaseEntry[] = [
   },
 ];
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const GITHUB_URL = 'https://github.com/Bbskiz0405/Lumi';
 
 interface Props {
