@@ -70,7 +70,7 @@
 - **AI 模型分流**（`services/geminiService.ts`）：quick（分類／新分類建議／模組紀錄帶入）`gemini-3.5-flash-lite`＋MINIMAL；chat（問 Lumi／財務顧問／分析／月回顧）與 deep（建立模組）`gemini-3.8-flash`＋LOW。有把握的記帳本機直接存，不呼叫 AI（`canSkipAI`）。分類 12 秒、深度 65 秒最多 3 次，不跨模型備援。
 - 測試：`npm run check:all`（Windows 用 `npm.cmd`）＝typecheck＋tracker 45＋gemini 8＋classifier（83 條＋30 條保留集＋local-first）＋ask（問 Lumi 挑資料）＋UI（silent reload＋4 支 render）。
 - S26 Ultra 安裝的是 `Lumi-0.5.0.apk`（2026-11-23 22:11）；10/19＋10/28 功能已實機驗收通過，0.5.0 的依賴升級與問 Lumi 挑資料待使用者實測。iOS 從未建置過（暫緩）。
-- GitHub：10/19 全部改動已推上 `origin/master`（見 LOG 最新一條）。本地 Android release APK 仍用 debug keystore。
+- GitHub：2026-12-03 已推到 `origin/master`（含 v0.5.1 全部，至 d264f78）。本地 Android release APK 仍用 debug keystore。
 
 ## 待辦
 
