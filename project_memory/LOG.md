@@ -10,6 +10,12 @@
 
 **版號：0.4.81（標準工時＋固定休息制度）**
 
+### 決定加入 Claude 供應商（未實作，2026-12-03，asus 機）
+- ⭐定案：AI 設定新增「Claude」供應商，沿用 quick／chat／deep 分流：quick（分類／新分類建議／模組紀錄帶入）用 `claude-haiku-5-5`，chat（問 Lumi／財務顧問／分析／月回顧）與 deep（建立模組）用 `claude-sonnet-5-5`。理由：Haiku 5.5（$0.10／$0.50 每百萬 token）比現行 Gemini 3.5 Flash-Lite（$0.30／$2.50）便宜；Sonnet 5.5（$2／$10）是 Opus 5.5（$4／$20）的一半價，日常問答差距不明顯；Gemini 3.8 Flash 2027-01-01 起漲到 $1.50／$7.50，與 Sonnet 價差縮小。估計每月約 US$5–10（假設每天分類約 30 次、問 Lumi 約 10 次，未實測）。若 Sonnet 回答品質不夠，只把 chat 換成 `claude-opus-5-5`。
+- 比較資料（2026-12-03 查）：Opus 5.5 與 Sonnet 5.5 皆 1M context／128K 輸出；Opus 5.5 thinking 不能關（effort 預設 medium），Sonnet 5.5 可用 `thinking: {type: "between_tools"}` 關思考；第三方評測 Opus 多數項目領先但差距小（Respan 72.4 vs 68.5）。Gemini 官方現行：3.8／3.6 Flash $0.75／$3.75（2027-01-01 加倍）、3.5 Flash-Lite $0.30／$2.50、3.1 Flash-Lite $0.25／$1.50；Gemini 4 Hydrogen $1.50／$7.50。
+- 使用者需自行到 platform.claude.com 建 API Key 並儲值（Pro／Max 訂閱不含 API 額度）。
+- 同日在 asus 機試網頁預覽（`expo start --web`）：需 react-native-web（`--no-save` 安裝）、metro 對 web 停用 react-dom mock、加 wasm／COOP／COEP，並把 expo-notifications、react-native-android-widget 換空殼、expo-sqlite 的 `withExclusiveTransactionAsync` 改 `withTransactionAsync`（`web-preview/`）。本機記帳、任務新增、首頁即將到來在瀏覽器正常。這些網頁預覽改動**未提交**，是否保留待使用者決定。
+
 ### v0.5.1：記帳確認卡可改、即將到來、紀念日放寬、金額加總（versionCode 83，2026-11-25～11-30）
 - 11/25 tasks-notes 版 adb 裝上 S26 Ultra，冷啟動無 crash（DB 升 v10）。
 - 使用者截圖「刮刮樂 +800」被判支出且無法在確認卡改 → 確認卡（單筆）加 支出／收入切換、金額輸入、分類橫向 chips（收入改固定／額外）；⭐定案 金額前寫 `+`／`-` 直接決定收支（`explicitTransactionType`，連 AI 結果也覆蓋），多筆時每個符號只管自己那筆，品項名不帶符號；日期與 Wi-Fi 的 `-` 不算符號。

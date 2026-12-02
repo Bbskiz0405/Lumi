@@ -1,9 +1,19 @@
 # STATUS — 現在的狀態與下一步
 
 > 唯一的「現在」。歷史實測與舊版細節見 LOG.md。
-> 最後更新：2026-11-30（v0.5.1）
+> 最後更新：2026-12-03（v0.5.1；決定加入 Claude）
 
 ## 🚀 下一步（開工第一件事）
+
+### ★ 加入 Claude 供應商（2026-12-03 定案，尚未實作；理由與價格見 LOG 同日）
+
+- 模型：quick `claude-haiku-5-5`；chat／deep `claude-sonnet-5-5`（品質不夠再把 chat 換 `claude-opus-5-5`）。
+- 改動範圍：
+  1. `services/geminiService.ts`：`ApiProvider` 加 `'anthropic'`、`parseApiConfig` 接受它、`getModelForTask` 依 task 分流、新增 Claude 呼叫（官方 `@anthropic-ai/sdk`，Messages API；先確認在 React Native 可跑，SDK 必要時需 `dangerouslyAllowBrowser`）。JSON 輸出用 structured outputs（`output_config.format`）而非 prefill；檢查 `stop_reason`（`refusal`／`max_tokens`）。Haiku／Sonnet 5.5 預設 effort 分別為 medium／high，分類建議 `low`。
+  2. `components/ApiSettings.tsx`、`components/finance/FinanceAdvisor.tsx` 加「Claude」選項與 Key 連結（platform.claude.com）。
+  3. 速度比較／模型探測目前只限 Gemini，Claude 先不做或另加。
+  4. `scripts/check-gemini.cjs` 補 Claude 路由測試，`npm.cmd run check:all` 全過。
+- 使用者要先到 platform.claude.com 建 API Key 並儲值。
 
 > ⏸ **iOS 暫緩**（使用者 2026-11-23 指示）。目前在 Windows 做優化與便利功能；Mac／iPhone 步驟保留在 A，日後恢復時照做。**開工先 `whoami` / `uname` 確認是哪台機器**（Windows `Brayden` 或 Mac），再照下面對應的段落做。
 
@@ -61,7 +71,7 @@
 ### C. 之後（使用者還沒選）
 
 - 財務：定期收支、記帳提醒、帳戶／支付方式、CSV 匯出、發票載具（研究結論見 LOG 2026-10-19）。
-- 若 3.8 仍太慢：問 Lumi 只送相關紀錄、回答逐字顯示（streaming）；或改接 Claude（使用者若有 Max／Team 方案含每月 API 額度；Haiku 5.5 $0.10/$0.50）。
+- 若 3.8 仍太慢：回答逐字顯示（streaming）。（改接 Claude 已定案，見最上方 ★。）
 
 ## 目前階段
 
@@ -74,6 +84,8 @@
 
 ## 待辦
 
+- [ ] **加入 Claude 供應商**（見下一步 ★）。
+- [ ] **網頁預覽改動去留**：asus 機上 `metro.config.js`（web 專用設定）與 `web-preview/` 未提交，決定是否保留。
 - [ ] **iOS 首次建置與實機驗收**（見下一步 A）。
 - [ ] **Android 實機驗收**（見下一步 B）。
 - [ ] **問 Lumi 挑資料（0.5.0 已做）待實測**：問「上次看牙醫」「這個月交通花多少」「那上個月呢」看回答正確與速度。
