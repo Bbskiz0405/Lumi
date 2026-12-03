@@ -112,17 +112,17 @@ const clone = value => JSON.parse(JSON.stringify(value));
 
 (async () => {
   let db = await load('services/db.ts').getDb();
-  await test('fresh database migrates to v10', async () => {
-    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 10);
+  await test('fresh database migrates to v11', async () => {
+    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 11);
   });
   await test('v8 upgrade and repeated initialization preserve existing data', async () => {
     await db.runAsync('INSERT INTO entries VALUES (?, ?, ?, ?)', ['existing','old record','IDEA','2026-01-01T00:00:00Z']);
     // Rebuild the v8 shape: no tracker tables, notes without the pinned column, an early category code.
-    sql.exec('DROP TABLE tracker_records; DROP TABLE tracker_modules; DROP INDEX idx_notes_pinned_created; ALTER TABLE notes DROP COLUMN pinned; PRAGMA user_version = 8;');
+    sql.exec('DROP TABLE debts; DROP TABLE tracker_records; DROP TABLE tracker_modules; DROP INDEX idx_notes_pinned_created; ALTER TABLE notes DROP COLUMN pinned; PRAGMA user_version = 8;');
     await db.runAsync("INSERT INTO notes (id, entry_id, content, category, tag, created_at) VALUES ('legacy-note', NULL, '舊筆記', 'life', NULL, '2026-01-01T00:00:00Z')");
     cache.delete(path.join(root, 'services/db.ts'));
     db = await load('services/db.ts').getDb();
-    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 10);
+    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 11);
     const migrated = await db.getFirstAsync("SELECT category, pinned FROM notes WHERE id = 'legacy-note'");
     assert.deepEqual({...migrated}, {category: '生活', pinned: 0}); // early code → readable tag; unpinned
     await db.runAsync("DELETE FROM notes WHERE id = 'legacy-note'");
@@ -383,7 +383,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
   });
   await test('backup export/preview contains modules and rejects bad JSON, values, orphans and duplicate ids', async () => {
     snapshot = await backup.createBackup();
-    assert.equal(snapshot.schemaVersion,8);
+    assert.equal(snapshot.schemaVersion,9);
     assert.equal(backup.previewBackupJson(JSON.stringify(snapshot)).counts.trackerRecords,1);
     const badSchema = clone(snapshot); badSchema.data.tracker_modules[0].schema_json = 'broken JSON';
     assert.throws(() => backup.previewBackupJson(JSON.stringify(badSchema)));
@@ -877,7 +877,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
     await noteService.setNotePinned(a.id, false);
 
     const saved = clone(await backup.createBackup());
-    assert.equal(saved.schemaVersion, 8);
+    assert.equal(saved.schemaVersion, 9);
     assert.ok(saved.data.notes.every(note => 'pinned' in note));
     const old = clone(saved);
     old.schemaVersion = 7;
@@ -956,7 +956,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
   });
   await test('anniversary backup restore, editing and deletion update recall without schema migration', async () => {
     const snapshot = await backup.createBackup();
-    assert.equal(snapshot.schemaVersion,8);
+    assert.equal(snapshot.schemaVersion,9);
     assert.ok(snapshot.data.notes.some(note => note.id === anniversaryNote.id && note.category === '紀念日'));
     await notes.deleteNote(anniversaryNote.id);
     assert.ok(!(await anniversaries.buildAnniversaryContext(localToday)).includes('2024-09-21'));
@@ -1007,6 +1007,77 @@ const clone = value => JSON.parse(JSON.stringify(value));
     assert.ok((await anniversaries.getAnniversaryDatesForMonth(2028,1)).has('2028-02-29'));
     await anniversaries.deleteAnniversary(record.id);
     await notes.deleteNote(ordinary.id);
+  });
+  const debts = load('services/debtService.ts');
+  await test('debts net per person, settle into bookkeeping, unsettle removes that line, undo and backup include them', async () => {
+    await assert.rejects(debts.createDebt({direction:'owed_to_me',person:' ',amount:100,note:''}));
+    await assert.rejects(debts.createDebt({direction:'i_owe',person:'小明',amount:0,note:''}));
+    const lent = await debts.createDebt({direction:'owed_to_me',person:'小明',amount:300,note:'晚餐'});
+    const borrowed = await debts.createDebt({direction:'i_owe',person:'小明',amount:100,note:''});
+    const hua = await debts.createDebt({direction:'i_owe',person:'小華',amount:150,note:'電影票'});
+    let summary = await debts.getDebtSummary();
+    assert.deepEqual(clone(summary.people).map(p => [p.person,p.net,p.count]), [['小明',200,2],['小華',-150,1]]);
+    assert.equal(summary.owedToMe,200);
+    assert.equal(summary.iOwe,150);
+    assert.deepEqual(clone(await debts.getRecentDebtPeople()).sort(), ['小明','小華']);
+
+    // Paying back is an expense in the chosen category, named after the note.
+    await debts.settleDebt(hua.id,{record:true,category:'entertainment'});
+    let tx = await db.getFirstAsync('SELECT t.* FROM transactions t JOIN debts d ON d.transaction_id = t.id WHERE d.id = ?',[hua.id]);
+    assert.deepEqual([tx.type,tx.item,tx.amount,tx.category,tx.income_kind,tx.is_adjustment],['expense','電影票',150,'entertainment',null,0]);
+    await debts.settleDebt(hua.id,{record:true,category:'food'}); // settling twice writes nothing more
+    assert.equal((await db.getFirstAsync("SELECT COUNT(*) AS n FROM transactions WHERE item = '電影票'")).n,1);
+    // Being paid back is extra income.
+    await debts.settleDebt(lent.id,{record:true});
+    tx = await db.getFirstAsync('SELECT t.* FROM transactions t JOIN debts d ON d.transaction_id = t.id WHERE d.id = ?',[lent.id]);
+    assert.deepEqual([tx.type,tx.item,tx.category,tx.income_kind],['income','小明還款（晚餐）',null,'extra']);
+    // Settling without bookkeeping only marks it.
+    await debts.settleDebt(borrowed.id,{record:false});
+    assert.equal((await db.getFirstAsync('SELECT transaction_id FROM debts WHERE id = ?',[borrowed.id])).transaction_id,null);
+    summary = await debts.getDebtSummary();
+    assert.equal(summary.people.length,0);
+    assert.equal((await debts.getDebts(true)).length,3);
+
+    // Unsettle removes the line it wrote and reopens the debt.
+    await debts.unsettleDebt(hua.id);
+    assert.equal((await db.getFirstAsync("SELECT COUNT(*) AS n FROM transactions WHERE item = '電影票'")).n,0);
+    assert.equal((await debts.getDebtSummary()).iOwe,150);
+    // Deleting a settled debt keeps the bookkeeping it already wrote.
+    await debts.deleteDebt(lent.id);
+    assert.equal((await db.getFirstAsync("SELECT COUNT(*) AS n FROM transactions WHERE item = '小明還款（晚餐）'")).n,1);
+    await db.runAsync("DELETE FROM transactions WHERE item = '小明還款（晚餐）'");
+
+    // Home undo (rollbackEntry) removes a debt saved from the input box.
+    const classification = load('services/classificationService.ts');
+    const entryId = await classification.saveEntry('阿強欠我200','FINANCE');
+    await debts.createDebt({direction:'owed_to_me',person:'阿強',amount:200,note:''},entryId);
+    await classification.rollbackEntry(entryId);
+    assert.equal((await db.getFirstAsync("SELECT COUNT(*) AS n FROM debts WHERE person = '阿強'")).n,0);
+
+    // Backups carry debts; an older backup without them still imports.
+    const snapshot = await backup.createBackup();
+    assert.equal(snapshot.data.debts.length,2);
+    assert.equal(backup.previewBackupJson(JSON.stringify(snapshot)).counts.debts,2);
+    await backup.importBackup(backup.previewBackupJson(JSON.stringify(snapshot)),'replace');
+    assert.equal((await debts.getDebts(false)).length,1);
+    const old = clone(snapshot); old.schemaVersion = 8; old.databaseVersion = 10; delete old.data.debts;
+    assert.equal(backup.previewBackupJson(JSON.stringify(old)).counts.debts,0);
+
+    // Names ignore case: 「cc」 after 「CC」 is the same person and keeps the first spelling.
+    const cc = await debts.createDebt({direction:'i_owe',person:'CC',amount:125,note:''});
+    const cc2 = await debts.createDebt({direction:'owed_to_me',person:'cc',amount:25,note:''});
+    assert.equal(cc2.person,'CC');
+    await debts.updateDebt(cc2.id,{direction:'owed_to_me',person:'Cc',amount:25,note:''});
+    assert.equal((await db.getFirstAsync('SELECT person FROM debts WHERE id = ?',[cc2.id])).person,'CC');
+    const ccLine = (await debts.getDebtSummary()).people.find(p => p.person === 'CC');
+    assert.deepEqual([ccLine.net,ccLine.count],[-100,2]);
+    assert.equal(debts.summarizeDebts([{...cc,person:'dd'},{...cc,id:'x',person:'DD'}]).people.length,1);
+    assert.equal((await debts.getRecentDebtPeople()).filter(name => name.toLowerCase() === 'cc').length,1);
+    // Re-casing the only debt for a name is allowed.
+    const solo = await debts.createDebt({direction:'i_owe',person:'Ee',amount:10,note:''});
+    await debts.updateDebt(solo.id,{direction:'i_owe',person:'EE',amount:10,note:''});
+    assert.equal((await db.getFirstAsync('SELECT person FROM debts WHERE id = ?',[solo.id])).person,'EE');
+    for (const debt of [...await debts.getDebts(false), ...await debts.getDebts(true)]) await debts.deleteDebt(debt.id);
   });
   console.log('All ' + checks + ' tracker checks passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => sql.close());

@@ -10,6 +10,14 @@
 
 **版號：0.4.81（標準工時＋固定休息制度）**
 
+### v0.5.2：欠款（versionCode 84，DB v11，backup schema 9，2026-12-03，Brayden 機）
+- 起因：使用者跟朋友出去常互相先付，要能看「我欠誰／誰欠我」。⭐定案（使用者選）：欠款是**獨立一本帳，不算收支**；還清時打勾，預設同時記一筆帳（我欠→支出、可選分類；別人欠→額外收入），可關掉只標記。首頁打字＋欠款頁手動兩種輸入；財務頁加區塊、點進 `/debts` 詳細頁。
+- 資料：`debts`（direction `owed_to_me`／`i_owe`、person、amount、note、created_at、settled_at、transaction_id、entry_id）。取消還清會刪掉 transaction_id 那筆帳；刪除已還欠款則保留帳（錢真的動過）。首頁復原（`rollbackEntry`）連同欠款刪。記帳頁「重置所有記帳」不刪欠款（確認文字沒提到）。
+- 首頁辨識 `utils/debtParse.ts`（純本機，不走 AI）：「X欠我N」「(我)欠XN」「借(給)XN」「(我)幫X付N」「X(先)幫我付/墊N」「跟/向X借N」「X借我N」，說明可放前後（空白或逗號隔開，前段說明不會被吃進人名）；問句、提醒、「還我／還錢」不算。classifier 120 條既有輸入都不會被誤判成欠款。
+- 名字不分大小寫（使用者要求）：新增／編輯時用 SQLite `LOWER()` 找同名，沿用最早那筆的寫法；`summarizeDebts`／欠款頁分組／最近名字以小寫 key 合併。只處理 ASCII 大小寫（SQLite LOWER 限制），中文名不受影響。
+- 財務頁顯示每人淨額（同一人互欠會相抵）。測試：tracker 49 組（新增欠款 CRUD／還清記帳／取消／復原／備份）、classifier 加欠款句型與反例。
+- Gemini 訂閱查證：使用者是 Google AI Plus，不含 API 額度（Pro $10／Ultra $40–100 才有，官方 AI Studio 方案頁）；Claude Pro/Max、ChatGPT 訂閱也不含 API。Claude 供應商暫緩。
+
 ### 決定加入 Claude 供應商（未實作，2026-12-03，asus 機）
 - ⭐定案：AI 設定新增「Claude」供應商，沿用 quick／chat／deep 分流：quick（分類／新分類建議／模組紀錄帶入）用 `claude-haiku-5-5`，chat（問 Lumi／財務顧問／分析／月回顧）與 deep（建立模組）用 `claude-sonnet-5-5`。理由：Haiku 5.5（$0.10／$0.50 每百萬 token）比現行 Gemini 3.5 Flash-Lite（$0.30／$2.50）便宜；Sonnet 5.5（$2／$10）是 Opus 5.5（$4／$20）的一半價，日常問答差距不明顯；Gemini 3.8 Flash 2027-01-01 起漲到 $1.50／$7.50，與 Sonnet 價差縮小。估計每月約 US$5–10（假設每天分類約 30 次、問 Lumi 約 10 次，未實測）。若 Sonnet 回答品質不夠，只把 chat 換成 `claude-opus-5-5`。
 - 比較資料（2026-12-03 查）：Opus 5.5 與 Sonnet 5.5 皆 1M context／128K 輸出；Opus 5.5 thinking 不能關（effort 預設 medium），Sonnet 5.5 可用 `thinking: {type: "between_tools"}` 關思考；第三方評測 Opus 多數項目領先但差距小（Respan 72.4 vs 68.5）。Gemini 官方現行：3.8／3.6 Flash $0.75／$3.75（2027-01-01 加倍）、3.5 Flash-Lite $0.30／$2.50、3.1 Flash-Lite $0.25／$1.50；Gemini 4 Hydrogen $1.50／$7.50。

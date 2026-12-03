@@ -112,6 +112,16 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
+          name="debts"
+          options={{
+            headerShown: true,
+            headerTitle: '欠款',
+            headerStyle: { backgroundColor: '#0F0F0F' },
+            headerTintColor: '#FFFFFF',
+            presentation: 'card',
+          }}
+        />
+        <Stack.Screen
           name="module/[id]"
           options={{
             headerShown: true,

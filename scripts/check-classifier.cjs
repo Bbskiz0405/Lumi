@@ -149,6 +149,26 @@ assert.deepEqual(JSON.parse(JSON.stringify(classifier.parseMultipleTransactions(
 assert.deepEqual(JSON.parse(JSON.stringify(classifier.parseMultipleTransactions('早餐 50 午餐-120'))).map(t => [t.item, t.transactionType]),
   [['早餐', 'expense'], ['午餐', 'expense']]);
 console.log('PASS explicit +/- signs set income or expense and stay out of item names');
+// Debts: who owes whom, typed on the home screen.
+const debtParse = load('utils/debtParse.ts');
+const debt = text => { const d = debtParse.parseDebtInput(text); return d && [d.direction, d.person, d.amount, d.note]; };
+assert.deepEqual(debt('小明欠我200'), ['owed_to_me', '小明', 200, '']);
+assert.deepEqual(debt('小明欠我 200 晚餐'), ['owed_to_me', '小明', 200, '晚餐']);
+assert.deepEqual(debt('晚餐 小明欠我200元'), ['owed_to_me', '小明', 200, '晚餐']);
+assert.deepEqual(debt('我欠小華150'), ['i_owe', '小華', 150, '']);
+assert.deepEqual(debt('欠小華 150 電影票'), ['i_owe', '小華', 150, '電影票']);
+assert.deepEqual(debt('小明幫我付了300'), ['i_owe', '小明', 300, '']);
+assert.deepEqual(debt('小明先幫我墊 300'), ['i_owe', '小明', 300, '']);
+assert.deepEqual(debt('我幫小明付200 午餐'), ['owed_to_me', '小明', 200, '午餐']);
+assert.deepEqual(debt('借小明500'), ['owed_to_me', '小明', 500, '']);
+assert.deepEqual(debt('跟阿強借了1000'), ['i_owe', '阿強', 1000, '']);
+assert.deepEqual(debt('小明借我500'), ['i_owe', '小明', 500, '']);
+assert.deepEqual(debt('小明欠我２００'), ['owed_to_me', '小明', 200, '']); // full-width digits
+for (const text of ['午餐 120', '小明欠我錢', '小明還我200', '還小華150', '小明欠我多少?', '記得還小明200',
+  '幫媽媽買菜 300', '借書', '薪水 42000', '提醒我跟小明借書']) {
+  assert.equal(debtParse.parseDebtInput(text), null, text);
+}
+console.log('PASS debts: 欠我／我欠／幫我付／借 forms parse, repayments and ordinary bookkeeping do not');
 const pct = (ok, total) => `${ok}/${total} (${Math.round(ok / total * 100)}%)`;
 console.log(`type ${pct(typeOk, CASES.length)} · category ${pct(catOk, catTotal)} · amount ${pct(amountOk, amountTotal)} · date ${pct(dateOk, dateTotal)} · income kind ${pct(kindOk, kindTotal)}`);
 if (report || misses.length) misses.forEach(line => console.log('  MISS ' + line));

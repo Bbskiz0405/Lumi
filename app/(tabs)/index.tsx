@@ -53,6 +53,10 @@ import { NotificationPermissionError } from '../../services/notificationService'
 import { getUpcoming } from '../../services/upcomingService';
 import { openDeviceCalendarEvent } from '../../services/calendarIntegrationService';
 import { UpcomingItem, UpcomingKind, upcomingDayLabel } from '../../utils/upcoming';
+import { describeDebt, parseDebtInput } from '../../utils/debtParse';
+import { createDebt } from '../../services/debtService';
+import { DebtDraft } from '../../types/debt';
+import { formatAmount } from '../../utils/money';
 
 function formatDate(): string {
   const now = new Date();
@@ -194,6 +198,14 @@ export default function HomeScreen() {
         await doSave(trimmed, { type: 'IDEA', confidence: 'high' }, anniversary);
         return;
       }
+      // 「小明欠我200」「我欠小華150 晚餐」是欠款，不是收支：另記一本，還清時才記帳。
+      const debt = parseDebtInput(trimmed);
+      if (debt) {
+        sourceRef.current = 'local';
+        setClassifySource('local');
+        await doSave(trimmed, { type: 'FINANCE', confidence: 'high', parsed: { amount: debt.amount } }, undefined, debt);
+        return;
+      }
       const matchingModules = matchingTrackerModules(trimmed, await getTrackerModules());
       const tracker = matchingModules.length === 1 ? matchingModules[0] : null;
       if (tracker) {
@@ -329,7 +341,7 @@ export default function HomeScreen() {
     setClassification({ type: newType, confidence: 'high', parsed });
   }
 
-  async function doSave(trimmed: string, result: ClassificationResult, anniversary?: Anniversary) {
+  async function doSave(trimmed: string, result: ClassificationResult, anniversary?: Anniversary, debt?: DebtDraft) {
     if (!canSaveClassification(trimmed, result)) {
       showFeedback('請在輸入內容中補上有效金額', false);
       return;
@@ -342,7 +354,10 @@ export default function HomeScreen() {
 
     try {
       entryId = await saveEntry(trimmed, result.type);
-      switch (result.type) {
+      if (debt) {
+        await createDebt(debt, entryId);
+        feedback = `已記欠款：${describeDebt(debt)} $${formatAmount(debt.amount)}${debt.note ? `（${debt.note}）` : ''}`;
+      } else switch (result.type) {
         case 'TASK': {
           // A spoken time ("明天下午3點開會") becomes a due time with a reminder; a time alone means its next occurrence.
           const dueTime = parseTaskTime(trimmed);

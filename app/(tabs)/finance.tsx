@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import PeriodBar from '../../components/finance/analytics/PeriodBar';
 import Section from '../../components/finance/analytics/Section';
 import KpiSummary from '../../components/finance/analytics/KpiSummary';
@@ -13,6 +13,9 @@ import CategoryRanking from '../../components/finance/analytics/CategoryRanking'
 import TopExpenseList from '../../components/finance/analytics/TopExpenseList';
 import { ChangeList, FixedCostList, MonthPulseCard, SmallSpendList } from '../../components/finance/analytics/InsightCards';
 import { FinanceInsights, getFinanceInsights } from '../../services/financeInsightService';
+import DebtOverview from '../../components/finance/analytics/DebtOverview';
+import { getDebtSummary } from '../../services/debtService';
+import { DebtSummary } from '../../types/debt';
 import { getExpenseCategories, upsertBudget } from '../../services/financeService';
 import {
   Period,
@@ -55,6 +58,7 @@ const TREND_MONTHS = 6;
  * 唯一會寫入的是預算上限與儲蓄目標。
  */
 export default function FinanceAnalyticsScreen() {
+  const router = useRouter();
   const today = new Date();
   const [period, setPeriod] = useState<Period>({
     mode: 'month',
@@ -73,6 +77,7 @@ export default function FinanceAnalyticsScreen() {
   const [budgets, setBudgets] = useState<BudgetUsageItem[]>([]);
   const [goals, setGoals] = useState<SavingsGoalProgress[]>([]);
   const [insights, setInsights] = useState<FinanceInsights | null>(null);
+  const [debts, setDebts] = useState<DebtSummary | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -99,6 +104,7 @@ export default function FinanceAnalyticsScreen() {
       avgSurplus,
       nextBalance,
       nextInsights,
+      nextDebts,
     ] = await Promise.all([
       getExpenseCategories(),
       getFinanceOverview(period),
@@ -112,6 +118,8 @@ export default function FinanceAnalyticsScreen() {
       getAvgMonthlySurplus(anchorMonth),
       getCurrentBalance(),
       getFinanceInsights(anchorMonth),
+      // 欠款讀不到不該拖垮整頁分析。
+      getDebtSummary().catch(() => null),
     ]);
 
     setCategories(nextCategories);
@@ -125,6 +133,7 @@ export default function FinanceAnalyticsScreen() {
     setGoals(rawGoals.map(goal => buildGoalProgress(goal, avgSurplus)));
     setBalance(nextBalance);
     setInsights(nextInsights);
+    setDebts(nextDebts);
     setLoading(false);
   }, [period, anchorMonth]);
 
@@ -216,6 +225,16 @@ export default function FinanceAnalyticsScreen() {
         )}
 
         {balance && <BalanceCard balance={balance} onReconcile={handleReconcile} />}
+
+        {debts && (
+          <Section title="欠款" action={debts.people.length > 0 ? { label: '明細 ›', onPress: () => router.push('/debts') } : undefined}>
+            <DebtOverview
+              summary={debts}
+              onOpen={() => router.push('/debts')}
+              onAdd={() => router.push({ pathname: '/debts', params: { add: '1' } })}
+            />
+          </Section>
+        )}
 
         {/* 結論在上：先回答「還好嗎、哪裡不一樣、錢漏在哪、固定要付多少」，原本的明細圖表都保留在下方。 */}
         {period.mode === 'month' && insights && <>

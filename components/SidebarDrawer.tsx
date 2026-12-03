@@ -31,6 +31,15 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.5.2',
+    date: '2026-12-03',
+    notes: [
+      '新增欠款：首頁打「小明欠我200」「我欠小華150 晚餐」「小明幫我付了300」就記下來',
+      '財務頁看別人欠我／我欠別人的總數與每個人的淨額，點進去看明細',
+      '還清時打勾，可順便記一筆帳（還錢記支出、收回記額外收入）；記錯可取消還清',
+    ],
+  },
+  {
     version: '0.5.1',
     date: '2026-11-30',
     notes: [
@@ -335,7 +344,7 @@ const RELEASES: ReleaseEntry[] = [
   },
 ];
 
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const GITHUB_URL = 'https://github.com/Bbskiz0405/Lumi';
 
 interface Props {

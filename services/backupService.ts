@@ -2,8 +2,8 @@ import { getDb, LATEST_DATABASE_VERSION } from './db';
 import { parseTrackerModule, parseTrackerRecord, TrackerModuleRow, TrackerRecordRow } from './trackerModuleService';
 
 export const BACKUP_FORMAT = 'lumi-backup';
-export const BACKUP_SCHEMA_VERSION = 8;
-export const BACKUP_APP_VERSION = '0.5.1';
+export const BACKUP_SCHEMA_VERSION = 9;
+export const BACKUP_APP_VERSION = '0.5.2';
 
 type SqlValue = string | number | null;
 type BackupRow = Record<string, SqlValue>;
@@ -22,6 +22,7 @@ interface BackupData {
   savings_goals: BackupRow[];
   tracker_modules: BackupRow[];
   tracker_records: BackupRow[];
+  debts: BackupRow[];
   settings: BackupRow[];
 }
 
@@ -46,6 +47,7 @@ export interface BackupCounts {
   savingsGoals: number;
   trackerModules: number;
   trackerRecords: number;
+  debts: number;
   settings: number;
   total: number;
 }
@@ -165,6 +167,10 @@ const TABLES: TableSpec[] = [
     name: 'tracker_records',
     columns: ['id', 'module_id', 'data_json', 'recorded_at', 'created_at'],
   },
+  {
+    name: 'debts',
+    columns: ['id', 'entry_id', 'direction', 'person', 'amount', 'note', 'created_at', 'settled_at', 'transaction_id'],
+  },
   { name: 'settings', columns: ['key', 'value'] },
 ];
 
@@ -263,6 +269,9 @@ function parseBackup(value: unknown): LumiBackup {
       }
     });
   }
+  if (value.schemaVersion <= 8 && !Array.isArray(value.data.debts)) {
+    value.data.debts = [];
+  }
 
   for (const table of TABLES) {
     const rows = value.data[table.name];
@@ -309,6 +318,7 @@ function buildCounts(lengths: Record<keyof BackupData, number>): BackupCounts {
     savingsGoals: lengths.savings_goals,
     trackerModules: lengths.tracker_modules,
     trackerRecords: lengths.tracker_records,
+    debts: lengths.debts,
     settings: lengths.settings,
   };
   return {
@@ -327,6 +337,7 @@ function buildCounts(lengths: Record<keyof BackupData, number>): BackupCounts {
       counts.savingsGoals +
       counts.trackerModules +
       counts.trackerRecords +
+      counts.debts +
       counts.settings,
   };
 }
@@ -417,6 +428,7 @@ export async function importBackup(
     }
     if (mode === 'replace') {
       await tx.execAsync(`
+        DELETE FROM debts;
         DELETE FROM tracker_records;
         DELETE FROM tracker_modules;
         DELETE FROM goal_tasks;

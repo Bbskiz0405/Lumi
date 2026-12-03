@@ -45,7 +45,8 @@ function formatBackupSummary(preview: BackupPreview): string {
     `原始輸入 ${counts.entries} 筆`,
     `預算 ${counts.budgets} 筆`,
     `自訂模組 ${counts.trackerModules} 個／紀錄 ${counts.trackerRecords} 筆`,
-    `其他資料 ${counts.total - counts.tasks - counts.events - counts.workRecords - counts.transactions - counts.notes - counts.entries - counts.budgets - counts.trackerModules - counts.trackerRecords} 筆`,
+    `欠款 ${counts.debts} 筆`,
+    `其他資料 ${counts.total - counts.tasks - counts.events - counts.workRecords - counts.transactions - counts.notes - counts.entries - counts.budgets - counts.trackerModules - counts.trackerRecords - counts.debts} 筆`,
   ].join('\n');
 }
 
@@ -211,6 +212,10 @@ export default function DataSettings() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryName}>自訂模組</Text>
               <Text style={styles.summaryValue}>{counts.trackerModules}／{counts.trackerRecords} 筆</Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryName}>欠款</Text>
+              <Text style={styles.summaryValue}>{counts.debts}</Text>
             </View>
             <View style={[styles.summaryRow, styles.summaryTotal]}>
               <Text style={styles.summaryName}>全部紀錄</Text>

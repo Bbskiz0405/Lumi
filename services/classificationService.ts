@@ -429,6 +429,7 @@ export async function rollbackEntry(id: string): Promise<void> {
     await tx.runAsync('DELETE FROM tasks WHERE entry_id = ?', [id]);
     await tx.runAsync('DELETE FROM transactions WHERE entry_id = ?', [id]);
     await tx.runAsync('DELETE FROM notes WHERE entry_id = ?', [id]);
+    await tx.runAsync('DELETE FROM debts WHERE entry_id = ?', [id]);
     await tx.runAsync('DELETE FROM entries WHERE id = ?', [id]);
   });
 }

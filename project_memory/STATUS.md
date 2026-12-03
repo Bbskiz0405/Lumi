@@ -1,11 +1,20 @@
 # STATUS — 現在的狀態與下一步
 
 > 唯一的「現在」。歷史實測與舊版細節見 LOG.md。
-> 最後更新：2026-12-03（v0.5.1；決定加入 Claude）
+> 最後更新：2026-12-03（v0.5.2 欠款；Claude 供應商暫緩）
 
 ## 🚀 下一步（開工第一件事）
 
+### ★★ 欠款功能 v0.5.2（2026-12-03 完成，check:all 全過，待使用者實機測）
+
+- 最新 APK = `C:\Users\Brayden\Desktop\Lumi-0.5.2.apk`（37,606,074 bytes，SHA256 `E07F59806CEBADDEE9915D784306E3FFB522499E05A6A44BD19206F772D261B5`，含名字不分大小寫，aapt2 確認 versionCode 84／0.5.2；zip 已傳手機待安裝）；第一次開會把 DB 升到 **v11**（新表 `debts`）。
+- 欠款對象名字**不分大小寫**：「cc」接在「CC」之後自動沿用最早的寫法（`canonicalPerson`，編輯時排除自己），彙總／分組／最近名字都以 `personKey`（小寫）合併；check-tracker 已加測。
+- 實測：①首頁打「小明欠我200」「我欠小華150 晚餐」「晚餐 小明幫我付了300」「借小明500」「跟阿強借了1000」→ 回饋「已記欠款：…」，可按復原；②「小明還我200」「午餐 120」照常記帳，不會變欠款；③財務頁「欠款」區塊顯示別人欠我／我欠別人與每人淨額，點進欠款頁；④欠款頁打勾還清 → 預設同時記帳（我欠→支出可選分類，名稱用說明或「還某某」；別人欠→額外收入「某某還款」），已還分頁可「取消還清」（一併刪那筆帳）或刪除（帳保留）；⑤新增／編輯表單、人名快選、鍵盤不擋輸入框。
+- 還沒做（使用者未要求）：「晚餐600我先付 跟小明小華平分」自動拆帳；打「小明還我200」自動對上未還欠款；問 Lumi 讀欠款；部分還款（目前改金額代替）。
+
 ### ★ 加入 Claude 供應商（2026-12-03 定案，尚未實作；理由與價格見 LOG 同日）
+
+- 2026-12-03 查證：使用者是 **Google AI Plus**（非 Pro），沒有每月 Gemini API 額度（只有 Pro $10／Ultra $40–100 有）；Claude／ChatGPT 訂閱都不含 API。使用者決定先做欠款，Claude 暫緩。
 
 - 模型：quick `claude-haiku-5-5`；chat／deep `claude-sonnet-5-5`（品質不夠再把 chat 換 `claude-opus-5-5`）。
 - 改動範圍：
@@ -75,10 +84,10 @@
 
 ## 目前階段
 
-- 版號 **0.5.1**（versionCode 83，2026-11-30；0.5.0＝versionCode 82，2026-11-23），DB **v10**、backup schema **8**（2026-11-24：筆記置頂與標籤轉換）。依賴已對齊 SDK 55 修正版（expo 55.0.32、react-native 0.83.10）。未升版累積改動：可收合共用月曆、記帳／財務分析拆頁、存款對帳、AI 財務分類、AI 自訂追蹤模組（r2）、推算積木 v1–v3、10/19 一整批（範本／摘要／點選日期、全 App 鍵盤修正、記帳分類優化與學習、財務結論卡、3.5 Flash-Lite 與本機先判斷、事件流容錯）。
+- 版號 **0.5.2**（versionCode 84，2026-12-03 欠款；0.5.1＝83，0.5.0＝82），DB **v11**（debts）、backup schema **9**（含 debts；≤8 的舊備份匯入時 debts 為空）。依賴已對齊 SDK 55 修正版（expo 55.0.32、react-native 0.83.10）。未升版累積改動：可收合共用月曆、記帳／財務分析拆頁、存款對帳、AI 財務分類、AI 自訂追蹤模組（r2）、推算積木 v1–v3、10/19 一整批（範本／摘要／點選日期、全 App 鍵盤修正、記帳分類優化與學習、財務結論卡、3.5 Flash-Lite 與本機先判斷、事件流容錯）。
 - **推算積木**：`cycle`／`duration`／`trend`，AI 只挑選、手機本機計算（`services/trackerInsightService.ts`）；日曆紫點、首頁提示、問 Lumi 引用、週期提醒。計畫 `plans/plan_20260929_tracker_insights.md`。
 - **AI 模型分流**（`services/geminiService.ts`）：quick（分類／新分類建議／模組紀錄帶入）`gemini-3.5-flash-lite`＋MINIMAL；chat（問 Lumi／財務顧問／分析／月回顧）與 deep（建立模組）`gemini-3.8-flash`＋LOW。有把握的記帳本機直接存，不呼叫 AI（`canSkipAI`）。分類 12 秒、深度 65 秒最多 3 次，不跨模型備援。
-- 測試：`npm run check:all`（Windows 用 `npm.cmd`）＝typecheck＋tracker 45＋gemini 8＋classifier（83 條＋30 條保留集＋local-first）＋ask（問 Lumi 挑資料）＋UI（silent reload＋4 支 render）。
+- 測試：`npm run check:all`（Windows 用 `npm.cmd`）＝typecheck＋tracker 49（含欠款）＋gemini 8＋classifier（90 條＋30 條保留集＋local-first＋欠款句型）＋ask（問 Lumi 挑資料）＋UI（silent reload＋4 支 render）。
 - S26 Ultra 安裝的是 `Lumi-0.5.0.apk`（2026-11-23 22:11）；10/19＋10/28 功能已實機驗收通過，0.5.0 的依賴升級與問 Lumi 挑資料待使用者實測。iOS 從未建置過（暫緩）。
 - GitHub：2026-12-03 已推到 `origin/master`（含 v0.5.1 全部，至 d264f78）。本地 Android release APK 仍用 debug keystore。
 

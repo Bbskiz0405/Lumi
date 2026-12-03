@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 const DATABASE_NAME = 'lumi.db';
-export const LATEST_DATABASE_VERSION = 10;
+export const LATEST_DATABASE_VERSION = 11;
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -293,6 +293,29 @@ async function migrateToVersion10(database: SQLite.SQLiteDatabase): Promise<void
   });
 }
 
+/** IOUs with friends: kept apart from bookkeeping until settled. */
+async function migrateToVersion11(database: SQLite.SQLiteDatabase): Promise<void> {
+  await database.withExclusiveTransactionAsync(async tx => {
+    await tx.execAsync(`
+      CREATE TABLE IF NOT EXISTS debts (
+        id TEXT PRIMARY KEY,
+        entry_id TEXT,
+        direction TEXT NOT NULL CHECK (direction IN ('owed_to_me', 'i_owe')),
+        person TEXT NOT NULL,
+        amount REAL NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        settled_at TEXT,
+        transaction_id TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_debts_open ON debts(settled_at, person);
+
+      PRAGMA user_version = 11;
+    `);
+  });
+}
+
 async function initDb(database: SQLite.SQLiteDatabase): Promise<void> {
   await database.execAsync(`
     PRAGMA journal_mode = WAL;
@@ -351,5 +374,10 @@ async function initDb(database: SQLite.SQLiteDatabase): Promise<void> {
 
   if (version < 10) {
     await migrateToVersion10(database);
+    version = 10;
+  }
+
+  if (version < 11) {
+    await migrateToVersion11(database);
   }
 }
